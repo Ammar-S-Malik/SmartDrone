@@ -8,12 +8,29 @@ requires-python = ">=3.12"
 dependencies = [
     "matplotlib",
     "numpy",
+    "opencv-python-headless>=5.1.0.95",
     "pandas",
     "pyproj",
+    "rasterio>=1.5.2",
 ]
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
+# Neural networks. Large, so CI leaves this group out.
+vision = ["kornia", "torch==2.14.1", "torchvision==0.29.1"]
+
+[tool.uv]
+default-groups = ["dev", "vision"]
+
+# CUDA builds of PyTorch come from PyTorch's own index, and only these two packages do.
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cuda" }
+torchvision = { index = "pytorch-cuda" }
 
 [build-system]
 requires = ["hatchling"]

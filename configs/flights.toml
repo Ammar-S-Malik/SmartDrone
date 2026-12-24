@@ -1,0 +1,43 @@
+# Camera and scale settings, one table per flight. smartdrone.data.flight_config reads them.
+#
+# Every flight needs its own: a different camera or flying height gives a different number of
+# metres per pixel, and a frame at the wrong scale matches nothing, or the wrong place. A
+# flight that is not listed here is refused.
+#
+# Each table has ONE of these two:
+#   gsd_m      metres of ground per full-size frame pixel, the same for the whole flight
+#   gsd_per_m  metres per pixel for each metre above the ground, so the scale follows the
+#              height. scripts/calibrate_scale.py measures it.
+# and may have:
+#   ground_m   ground level in the units of the recorded height, taken off every height.
+#              0 means that the recorded height is already above the ground.
+#   tile_m     width in metres of the square that retrieval compares. The largest one, rounded
+#              down to 10 m, that stays inside a frame at any heading: its short side / sqrt(2).
+#              A frame of the extended set is already cropped to exactly that square.
+#   crop_m     width in metres of the two pictures that matching compares, always 960 pixels.
+#              1.6 times the square root of the frame's area, rounded up to 10 m, and never
+#              under 300 m. The rule and its reasons are in flight_config.crop_width. The
+#              distance the search looks from the centre of a crop is a third of it.
+#              600 if left out, which wastes detail when frames cover much less than 454 x 303 m.
+
+[03]
+# Measured with ground truth over the whole flight (scripts/check_alignment.py), not only over
+# a first stretch with GPS. One value is enough: the height stays within 2.6 m of 466 m.
+gsd_m = 0.1143
+ground_m = 0.0
+tile_m = 210.0  # 2652 px * 0.1143 / sqrt(2) = 214
+crop_m = 600.0  # 1.6 * sqrt(454 * 303) = 594
+
+[x01]
+# Extended set, a DEVELOPMENT flight. The recorded altitude (406 m) is not above the ground.
+# gsd_per_m was measured on frames 0 to 78, while GPS worked:
+#   calibrate_scale.py data/processed/uav_visloc_extended x01 --ground-m 10 --gps-frames 79
+#   --sample 79 --matcher xfeat
+# ground_m is the level at which that agrees with flight 03, where the same script gives
+# 0.000247081 and the height is known: the frames have the same size in pixels, so it is taken
+# to be the same camera. The tilt of the same frames gives 361 m above the ground, give or take
+# 44, and this makes it 396 m.
+gsd_per_m = 0.000247163
+ground_m = 10.0
+tile_m = 180.0  # the stored crop is 1876 px * 0.0979 = 184 m wide
+crop_m = 300.0  # 1.6 * 184 = 294

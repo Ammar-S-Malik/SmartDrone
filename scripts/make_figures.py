@@ -155,12 +155,14 @@ def draw_radius(flight: str, truth_csv: Path, limit: float = LIVE_LIMIT_M) -> No
     axes.plot(flown, claimed, color=COLOURS[LIVE], linewidth=1.8, label="Radius the monitor claims")
     axes.plot(flown, run.error_m, color=INK, linewidth=1.2, label="True error")
     worst = first + int(np.nanargmax(run.error_m[scored]))
+    late = flown[worst] > 0.7 * flown[-1]  # then the label goes to the left, or it would not fit
     axes.annotate(
         f"largest error {run.error_m[worst]:.0f} m,\nalarm {'on' if alarm[worst] else 'OFF'}",
         (flown[worst], run.error_m[worst]),
-        (14, 0),
+        (-30 if late else 30, 85),  # well above both curves
         textcoords="offset points",
         va="center",
+        ha="right" if late else "left",
         color=INK,
         fontsize=9.5,
         arrowprops={"arrowstyle": "-", "color": MUTED, "linewidth": 0.8},

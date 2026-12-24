@@ -1,0 +1,10 @@
+matcher,correction,fits,median_m,p90_m,over_30m_pct,height_m,slope_ahead_on_kappa_m,slope_right_on_omega_m
+xfeat,none,743,12.85,23.46,3.365,466.1,469.6,-461.9
+xfeat,as labelled,743,17.35,31.97,12.79,466.1,469.6,-461.9
+xfeat,swapped,743,6.142,12.74,0,466.1,469.6,-461.9
+aliked,none,768,12.78,23.4,3.385,466.1,467.9,-461.7
+aliked,as labelled,768,17.37,31.81,12.24,466.1,467.9,-461.7
+aliked,swapped,768,6.081,12.86,0,466.1,467.9,-461.7
+loftr,none,763,12.6,23.2,3.277,466.1,465.7,-461.9
+loftr,as labelled,763,17.13,31.66,12.32,466.1,465.7,-461.9
+loftr,swapped,763,5.928,12.81,0,466.1,465.7,-461.9

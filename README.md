@@ -11,14 +11,13 @@ Scored from the frame where GPS is lost, with an alert limit of 200 m:
 
 | | Flight 03 | Flight 01, harder ground |
 |---|---|---|
-| Median position error | 6.5 m | 20.0 m |
-| Frames where the monitor allows the position to be used | 78.7% | 0.9% |
+| Median position error | 6.6 m | 18.7 m |
+| Frames where the monitor allows the position to be used | 96.6% | 34.0% |
+| The same at a limit of 100 m | 85.7% | 22.6% |
 | Frames over the limit without an alarm | 0% | 0% |
 
-These are not test results. The system was tuned on flight 03, and that flight's image scale was
-measured with true positions from all of it. At a limit of 100 m the monitor allows no frame on
-either flight. The test flights have not been run, so whether the monitor helps on new flights is
-still open. The [write-up](docs/writeup.md) has the details and the weaknesses, and the
+These are not test results: the system was designed on these two flights. The test flights have not
+been run, so whether the monitor helps on new flights is still open. The [write-up](docs/writeup.md) has the details and the weaknesses, and the
 [design document](docs/design.md) explains each part.
 
 ## Setup

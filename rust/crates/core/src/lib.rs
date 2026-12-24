@@ -10,6 +10,8 @@
 //! | records  | data/records.py                 |
 //! | metrics  | eval/metrics.py                 |
 //! | settings | fusion/settings.py              |
+//! | particle | fusion/particle.py              |
+//! | kalman   | fusion/kalman.py                |
 //! | stats    | np.median and np.quantile       |
 //! | random   | numpy.random                    |
 
@@ -17,7 +19,9 @@
 
 pub mod error;
 pub mod geometry;
+pub mod kalman;
 pub mod metrics;
+pub mod particle;
 pub mod random;
 pub mod records;
 pub mod settings;

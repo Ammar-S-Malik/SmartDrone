@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Datasets, map tiles and derived crops are never committed.
+data/raw/
+data/processed/
+*.tif
+*.tiff
+*.zip
+outputs/

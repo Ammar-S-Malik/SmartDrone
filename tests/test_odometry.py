@@ -35,3 +35,13 @@ def test_finds_the_shift_and_refuses_impossible_motion():
     assert fit_motion(seen0, seen1, seconds=1).reason == "speed"
     assert fit_motion(seen0, seen1 * 1.2, seconds=7).reason == "scale"
     assert fit_motion(seen0[:10], seen1[:10], seconds=7).reason == "few matches"
+
+
+def test_ground_that_comes_closer_shows_as_a_zoom_below_one():
+    rng = np.random.default_rng(0)
+    seen0 = rng.uniform(-200, 200, (200, 2))
+    # At 3% less height the same ground looks 3% larger, as the height is taken to be unchanged.
+    seen1 = (seen0 - [80.0, 0.0]) / 0.97 + rng.normal(0, 0.3, (200, 2))
+    step = fit_motion(seen0, seen1, seconds=7)
+    assert step.ok and step.zoom == pytest.approx(0.97, abs=0.001)
+    assert np.isnan(fit_motion(seen0[:10], seen1[:10], seconds=7).zoom)

@@ -53,6 +53,9 @@ class Step:
     var_e: float = float("nan")
     var_n: float = float("nan")
     inliers: int = 0
+    # How much the second frame must be enlarged to lie on the first, both already scaled for the
+    # recorded height. Below 1 the ground has come closer. Not used here; the monitor watches it.
+    zoom: float = float("nan")
 
 
 def find_features(frame: Frame) -> Features:
@@ -121,7 +124,8 @@ def fit_motion(
     keep = mask.ravel() > 0
     mean0, mean1 = ground0[keep].mean(axis=0), ground1[keep].mean(axis=0)
     a, b = ground1[keep] - mean1, ground0[keep] - mean0
-    turn = np.arctan2((a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum(), (a * b).sum())
+    across, along = (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum(), (a * b).sum()
+    turn = np.arctan2(across, along)
     if abs(np.degrees(turn)) > limits.max_turn_deg:
         return Step(False, "turn", inliers=inliers)
 
@@ -135,7 +139,8 @@ def fit_motion(
     if np.hypot(de, dn) > limits.max_speed_mps * max(seconds, 1.0):
         return Step(False, "speed", inliers=inliers)
     var_e, var_n = (b - rotate(a, turn)).var(axis=0) / inliers
-    return Step(True, "ok", float(de), float(dn), float(var_e), float(var_n), inliers)
+    zoom = float(np.hypot(across, along) / (a**2).sum())
+    return Step(True, "ok", float(de), float(dn), float(var_e), float(var_n), inliers, zoom)
 
 
 def match(features0: Features, features1: Features) -> tuple[np.ndarray, np.ndarray]:

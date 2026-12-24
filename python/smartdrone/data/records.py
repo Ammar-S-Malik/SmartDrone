@@ -43,6 +43,7 @@ class Odometry:
     dn: float
     cov: Cov
     ok: bool
+    zoom: float | None = None  # change of scale between the two frames, see vision/odometry.py
 
 
 @dataclass(frozen=True)
@@ -114,7 +115,7 @@ def join_records(
         ok = bool(row.ok) and bool(np.isfinite([row.de, row.dn, row.var_e, row.var_n]).all())
         if ok:
             cov = (float(row.var_e), 0.0, float(row.var_n))
-            odom = Odometry(float(row.de), float(row.dn), cov, True)
+            odom = Odometry(float(row.de), float(row.dn), cov, True, known(row, "zoom"))
         else:
             odom = Odometry(0.0, 0.0, (0.0, 0.0, 0.0), False)
         fix, found = None, fix_rows.get(int(row.frame))
@@ -142,6 +143,12 @@ def join_records(
             )
         )
     return records
+
+
+def known(row, name: str) -> float | None:
+    """A number from a table row, or None if the table lacks it or it is not a number."""
+    value = float(getattr(row, name, np.nan))
+    return value if np.isfinite(value) else None
 
 
 def usable_fix(record: Record) -> Fix | None:

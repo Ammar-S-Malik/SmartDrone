@@ -105,7 +105,7 @@ def main() -> None:
     print(f"{len(frames)} frames in {time.perf_counter() - start:.0f} s")
     print(runs["tilt corrected"].reason[1:].value_counts().to_string())
     out = out_dir / f"odometry_{args.flight}.csv"
-    columns = ["frame", "t", "de", "dn", "var_e", "var_n", "ok"]
+    columns = ["frame", "t", "de", "dn", "var_e", "var_n", "ok", "zoom"]
     runs["tilt corrected"][columns].to_csv(out, index=False, float_format="%.6g")
 
     # Scoring. Ground truth is used from here on only.

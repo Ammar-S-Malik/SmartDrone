@@ -544,7 +544,7 @@ far. This is one reason for the monitor.
 **Where it fails.** It assumes each fix is wrong independently of the last. Over repetitive ground
 that is false: several fixes in a row can agree on the same wrong place, and each one looks like
 confirmation. The filter then becomes confidently wrong. Catching that is the monitor's job. The 5%
-false-fix chance is a placeholder (section 10).
+false-fix chance is a guess that a trained model could not beat (section 10).
 
 ## 10. False-fix probability
 
@@ -552,11 +552,11 @@ Code: [`false_fix.py`](../python/smartdrone/integrity/false_fix.py),
 [`features.py`](../python/smartdrone/integrity/features.py),
 [`train_false_fix.py`](../scripts/train_false_fix.py)
 
-**State: written and tested, not in use.** Every filter run so far, the live loop included, gives
-each fix the same 5% chance of being false (`default_false_probability` in `particle.py`). That
-number is a placeholder and not a measurement.
+**State: trained and checked, and not good enough to use.** Every filter run so far, the live loop
+included, gives each fix the same 5% chance of being false (`default_false_probability` in
+`particle.py`). That number is a cautious guess and not a measurement.
 
-**What it will do.** Replace the fixed 5% with a probability for each fix, based on how its match
+**What it was meant to do.** Replace the fixed 5% with a probability for each fix, based on how its match
 looks. The model is logistic regression. Each feature adds or removes evidence, and the total
 becomes a probability:
 
@@ -572,11 +572,10 @@ p = **38%**.
 **Why not a neural network?** Every weight can be read and questioned, and few false fixes are
 available to learn from.
 
-**Features.** Ten can be measured, such as how evenly the inliers cover the frame and how close the
-best rival place came. The trained check uses the four that every saved match has: the number of
-inliers, their share of all matches, and how far the scale and the rotation are from what was
-expected. A feature that only some of the saved matches have would give the answer away, because
-where a match came from nearly decides whether it is false.
+**Features.** Nine are used: the number of inliers, their share of all matches, how far the scale and
+the rotation are from what was expected, how close the best rival place came, how well the points fit,
+how evenly they cover the frame, and the frame's sharpness and contrast. The one-flight check uses only
+the first four, because its saved matches lack the others.
 
 **One feature is left out on purpose:** whether the fix agrees with the filter. The filter already
 uses that, so it would be counted twice.
@@ -587,11 +586,32 @@ The evidence from the features stays valid when they are rarer, and only the sta
 *Worked example.* A model trained where 30% of matches are false says 50% for some fix. If only 2%
 are false in flight, the same evidence means **4.5%**.
 
-**Why it is not switched on.** A match counts as false if it is more than 30 m off once tilt and
-mounting are taken out. On flight 03, XFeat, the matcher in use, gave only 25 such matches out of
-1,936: 11 in the first half of the flight and 14 in the second. That is too few to train on and
-check, and the script refuses. It does train on ALIKED and LoFTR, with half of the flight held back,
-but that only shows that the code works. The model needs false matches from other flights.
+**How it did.** It was trained on flights 02 and 03 and judged on x01, without x01's first leg
+(`results/phase3_false_fix_*_train_x02_03_test_x01.csv`). A fix counts as false if it is more than 30 m
+off once tilt and mounting are taken out. To get enough false ones, training also uses the places that
+the search offered and the checks refused.
+
+| Judged on x01 | Fits | False | Log loss of a constant | Log loss of the model | Gain, 95% interval |
+|---|---|---|---|---|---|
+| Every fit | 555 | 39 | 0.266 | 0.243 | 0.023 (−0.041 to 0.072) |
+| Only the fixes the filter gets | 458 | 22 | 0.231 | 0.226 | 0.004 (−0.001 to 0.011) |
+
+Lower log loss is better, and "a constant" always answers with the share that was false in training.
+Both intervals include zero, so **the model is not shown to be better than one fixed number.**
+
+**Why it failed:**
+
+- *There was almost nothing to learn from.* Of the fixes the filter would really get, 3 of 419 were false
+  on flight 02 and none of 684 on flight 03. None of the three was over 100 m off.
+- *Most of x01's false fixes are not wrong places.* 21 of the 22 are the right place, a little over 30 m
+  off, on a flight whose map seems shifted by several metres. Nothing about the match shows that.
+- *It would have trusted the one real blunder.* At frame 286 the search took one group of moored barges
+  for another, 523 m off with 161 inliers. The model gives that fix a 2.1% chance of being false. The
+  fixed 5% is more careful than that.
+- *Two weights are chance.* Those of sharpness and coverage change sign between flights 02 and 03.
+
+So the fixed 5% stays. Taking even that away made no clear difference on flights 03 and x01 (section 13),
+so little is lost.
 
 **Where it fails.** Good probabilities for single fixes do not solve runs of agreeing false fixes.
 
@@ -929,8 +949,7 @@ warning.
 
 ## 16. Still open
 
-- Section 10: false matches from other flights, then a model for XFeat, then its effect on the
-  filter.
+- Section 10: the false-fix model needs flights with many more real blunders before it is worth another try.
 - Section 11: `terms_root` and the look-back distances on flights that were not used to choose them.
 - Section 12: HMI and availability on the test flights. Until then, every result is from development.
 - Section 13: a test with an outdated map.

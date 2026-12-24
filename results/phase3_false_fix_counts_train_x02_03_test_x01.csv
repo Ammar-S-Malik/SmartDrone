@@ -1,0 +1,4 @@
+matcher,part,flight,frames,fits,false,accepted,accepted_false,fixes_given,fixes_given_false,fixes_given_blunders
+XFeat,train,x02,464,517,39,446,4,419,3,0
+XFeat,train,03,694,1208,26,1167,0,684,0,0
+XFeat,test,x01,478,555,39,514,25,458,22,1

@@ -45,6 +45,7 @@ from smartdrone.integrity.features import summary_features
 FALSE_FIX_M = 30.0
 NEAR_M = 100.0  # fits this close are at the right place, and show the fixed camera offset
 ELSEWHERE_M = 100.0  # as in locate_frames.py: a fit further away than this is a rival place
+BLUNDER_M = 100.0  # a false fix this far off is the wrong place, not the right one measured badly
 UNSEEN_M = 450.0  # a crop centred this far from the frame shows none of its ground
 MIN_EACH = 20  # true and false fits needed on both sides of the split
 TURN_DEG = 45.0  # a heading change that starts a new leg
@@ -310,6 +311,7 @@ def count(rows: pd.DataFrame, matcher: str, part: str) -> list[dict]:
                 "accepted_false": (own.is_false & accepted).sum(),
                 "fixes_given": given.sum(),
                 "fixes_given_false": (own.is_false & given).sum(),
+                "fixes_given_blunders": (given & (own.error_m > BLUNDER_M)).sum(),
             }
         )
     return lines
@@ -368,6 +370,7 @@ def separate_flights(train_on: list[str], test_on: list[str]) -> None:
             mine, happened = p[chosen], testing.is_false[chosen].to_numpy()
             low, high = gain_interval(mine, guess, happened, testing.leg[chosen].to_numpy())
             tables[f"{matcher}, {group}"] = reliability(mine, happened)
+            worst = int(testing.error_m[chosen].fillna(0).to_numpy().argmax())
             scores.append(
                 {
                     "matcher": matcher,
@@ -384,6 +387,8 @@ def separate_flights(train_on: list[str], test_on: list[str]) -> None:
                     "log_loss_saved": log_loss(guess, happened) - log_loss(mine, happened),
                     "saved_low": low,
                     "saved_high": high,
+                    "largest_error_m": testing.error_m[chosen].iloc[worst],
+                    "its_p": mine[worst],
                 }
             )
 

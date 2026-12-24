@@ -1,0 +1,10 @@
+matcher,feature,weight,weight_x02_only,weight_03_only,median_right,median_false
+XFeat,log_inliers,-1.235,-0.9131,-1.17,5.521,2.485
+XFeat,log_scale_error,1.029,0.9046,1.106,0.009807,0.3088
+XFeat,log_contrast,-0.4324,-0.7261,-0.1032,3.188,2.996
+XFeat,inlier_ratio,-0.3271,-0.09124,-0.2095,0.3804,0.3548
+XFeat,rotation_error_deg,0.2477,0.3758,0.6083,3.004,6.868
+XFeat,margin,-0.2047,-0.1792,-0.05933,1,1
+XFeat,log_sharpness,-0.2002,0.05496,-0.8155,5.433,4.921
+XFeat,reprojection_px,-0.1638,-0.3772,-0.3363,1.956,1.568
+XFeat,coverage,0.03628,0.502,-0.9259,0.7857,0.1667

@@ -1,0 +1,31 @@
+fixes_share,filter,remedy,frames,median_m,p90_m,inside_50_pct,inside_90_pct,inside_99_pct,median_radius_m,hmi_pct,available_pct
+nothing,kalman,off,1198,4.455,9.17,57.18,92.99,98,11.57,1.085,97.91
+nothing,particle,off,1198,4.493,9.147,53.59,89.07,94.66,11.44,4.341,98.83
+nothing,kalman,offset,1198,4.405,8.804,83.72,98.08,98.33,17.79,1.252,97.91
+nothing,particle,offset,1198,4.561,9.836,77.05,94.32,94.82,17.61,4.424,98.91
+nothing,kalman,raised variance,1198,4.803,9.879,91.99,98.33,98.33,24.43,0.8347,96.74
+nothing,particle,raised variance,1198,4.898,9.949,89.15,95.08,95.16,23.99,4.174,97.75
+as assumed,kalman,off,1198,7.161,14.04,29.38,66.86,87.48,11.58,1.085,97.91
+as assumed,particle,off,1198,7.127,14.64,27.3,63.27,83.39,11.38,4.09,98.41
+as assumed,kalman,offset,1198,6.608,13.33,57.43,91.24,98.25,17.79,1.252,97.91
+as assumed,particle,offset,1198,6.867,14.37,53.34,86.73,94.24,17.57,4.257,98.58
+as assumed,kalman,raised variance,1198,6.631,12.94,76.79,97.91,98.33,24.43,0.8347,96.74
+as assumed,particle,raised variance,1198,6.683,13.73,72.29,94.41,95.41,24,4.09,97.5
+fades sooner,kalman,off,1198,6.431,12.92,33.39,73.37,89.48,11.59,1.085,97.91
+fades sooner,particle,off,1198,6.451,13.73,32.14,69.2,86.81,11.44,4.09,98.41
+fades sooner,kalman,offset,1198,6.05,12.4,64.94,93.57,98.33,17.8,1.252,97.91
+fades sooner,particle,offset,1198,6.145,13.44,59.68,89.48,94.16,17.67,4.424,98.75
+fades sooner,kalman,raised variance,1198,5.808,11.99,83.39,98.33,98.33,24.43,0.8347,96.74
+fades sooner,particle,raised variance,1198,5.759,12.26,79.63,94.99,95.08,23.96,3.255,96.91
+fades later,kalman,off,1198,7.577,14.62,28.05,63.02,83.47,11.57,1.085,97.91
+fades later,particle,off,1198,7.506,15.67,26.96,59.43,81.3,11.42,4.09,98.41
+fades later,kalman,offset,1198,7.22,13.92,51.5,89.48,97.66,17.79,1.252,97.91
+fades later,particle,offset,1198,7.156,15.18,48.91,84.72,93.57,17.62,3.756,98.08
+fades later,kalman,raised variance,1198,7.174,14.16,70.2,96.33,98.33,24.43,0.8347,96.74
+fades later,particle,raised variance,1198,7.264,15.91,65.03,91.9,94.91,23.89,4.341,97.91
+twice as large,kalman,off,1198,12.9,23.5,11.1,32.64,54.01,11.94,1.085,97.66
+twice as large,particle,off,1198,12.49,24.23,9.85,29.8,50,11.42,4.007,98.33
+twice as large,kalman,offset,1198,11.37,21.8,23.37,61.94,85.14,17.83,1.252,97.91
+twice as large,particle,offset,1198,11.57,22.83,22.2,56.84,80.47,17.57,4.174,98.5
+twice as large,kalman,raised variance,1198,10.94,19.93,46.08,83.72,95.83,24.43,0.8347,96.74
+twice as large,particle,raised variance,1198,11.44,22.49,39.23,77.8,92.74,23.89,3.756,97.5

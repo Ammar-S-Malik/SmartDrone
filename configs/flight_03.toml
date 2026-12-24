@@ -1,0 +1,408 @@
+# Flight 03 of UAV-VisLoc, from the raw files to the tables in results/.
+#
+#     uv run python scripts/reproduce.py configs/flight_03.toml --list
+#
+# Flight 03 is a DEVELOPMENT flight: settings were chosen on it, so its numbers say how the
+# system does on data it was built with, not on new data.
+#
+# {dataset} and {flight} are filled in below. Paths are relative to the project folder.
+# gpu_gb         free GPU memory the stage needs; without it the stage runs on the CPU
+# weights        network weights it uses, by file name in PyTorch's download folder
+# checks_itself  the script leaves its outputs alone if it finds them up to date
+# pending        why a stage cannot run yet; it is listed and passed over
+
+dataset = "data/raw/uav_visloc_sample"
+flight = "03"
+
+# Everything that decides the final path and its protection level. --freeze saves the settings
+# and network weights of these stages. Scoring and drawing are not part of the system.
+freeze_stages = ["retrieval", "locate", "odometry", "fusion", "navigation", "monitor"]
+
+# Set to true in the config of the external test: it then runs only with the frozen settings.
+external = false
+
+# --- Phase 0: data ---------------------------------------------------------------------------
+
+[[stage]]
+name = "prepare"
+script = "scripts/prepare_uav_visloc.py"
+args = ["{dataset}", "{flight}"]
+inputs = ["{dataset}/{flight}/{flight}.csv"]
+outputs = ["data/processed/{flight}/frames.csv", "data/processed/{flight}/truth.csv"]
+
+[[stage]]
+name = "alignment"
+script = "scripts/check_alignment.py"
+args = ["{dataset}", "{flight}", "--every", "8"]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = ["results/phase0_alignment_{flight}_phi1.csv"]
+
+[[stage]]
+name = "alignment_phi2"
+script = "scripts/check_alignment.py"
+args = ["{dataset}", "{flight}", "--every", "8", "--yaw", "phi2", "--overlay"]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = ["results/phase0_alignment_{flight}_phi2.csv"]
+
+# --- Phase 1: single frames ------------------------------------------------------------------
+
+[[stage]]
+name = "true_location"
+script = "scripts/match_true_location.py"
+args = ["{dataset}", "{flight}", "--gentle"]
+gpu_gb = 5.5  # LoFTR alone needs about 5
+weights = [
+    "xfeat.pt",
+    "xfeat-lighterglue.pt",
+    "aliked-n16.pth",
+    "aliked_lightglue_v0-1_arxiv-pth",
+    "loftr_outdoor.ckpt",
+]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase1_true_location_{flight}.csv",
+    "outputs/phase1/true_location_{flight}.csv",
+]
+
+[[stage]]
+name = "tilt"
+script = "scripts/check_tilt.py"
+args = ["{flight}"]
+inputs = ["data/processed/{flight}/frames.csv", "outputs/phase1/true_location_{flight}.csv"]
+outputs = ["results/phase1_tilt_{flight}.csv"]
+
+[[stage]]
+name = "wrong_location"
+script = "scripts/match_wrong_location.py"
+args = ["{dataset}", "{flight}", "--gentle"]
+gpu_gb = 5.5
+weights = [
+    "xfeat.pt",
+    "xfeat-lighterglue.pt",
+    "aliked-n16.pth",
+    "aliked_lightglue_v0-1_arxiv-pth",
+    "loftr_outdoor.ckpt",
+]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase1_wrong_location_{flight}.csv",
+    "outputs/phase1/wrong_location_{flight}.csv",
+]
+
+# The map described once, for searching without the GeoTIFF. No stage reads it yet: retrieval
+# and navigation still describe the map themselves.
+[[stage]]
+name = "map_index"
+script = "scripts/build_map_index.py"
+args = ["{dataset}", "{flight}"]
+gpu_gb = 2.5
+weights = ["dinov2_vitb14_pretrain.pth"]
+checks_itself = true
+inputs = ["{dataset}/{flight}/satellite{flight}.tif"]
+outputs = [
+    "data/processed/{flight}/map_index/map_index.json",
+    "data/processed/{flight}/map_index/descriptors.npz",
+]
+
+[[stage]]
+name = "retrieval"
+script = "scripts/retrieve_tiles.py"
+args = ["{dataset}", "{flight}"]
+gpu_gb = 2.5
+weights = ["dinov2_vitb14_pretrain.pth"]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase1_retrieval_{flight}.csv",
+    "outputs/phase1/retrieval_{flight}.csv",
+]
+
+[[stage]]
+name = "locate"
+script = "scripts/locate_frames.py"
+args = ["{dataset}", "{flight}"]
+gpu_gb = 2.0  # XFeat only
+weights = ["xfeat.pt", "xfeat-lighterglue.pt"]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "outputs/phase1/retrieval_{flight}.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase1_location_{flight}.csv",
+    "outputs/phase1/fixes_{flight}.csv",
+    "outputs/phase1/fix_attempts_{flight}.csv",
+]
+
+[[stage]]
+name = "cross_check"
+script = "scripts/cross_check_fixes.py"
+args = ["{dataset}", "{flight}", "--gentle"]
+gpu_gb = 2.5
+weights = ["aliked-n16.pth", "aliked_lightglue_v0-1_arxiv-pth"]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "outputs/phase1/retrieval_{flight}.csv",
+    "outputs/phase1/fix_attempts_{flight}.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "outputs/phase1/cross_check_{flight}.csv",
+    "outputs/phase1/cross_check_features_{flight}.csv",
+]
+
+# --- Phase 2: navigation ---------------------------------------------------------------------
+
+[[stage]]
+name = "odometry"
+script = "scripts/run_odometry.py"
+args = ["{dataset}", "{flight}"]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase2_odometry_{flight}.csv",
+    "outputs/phase2/odometry_{flight}.csv",
+]
+
+[[stage]]
+name = "fusion"
+script = "scripts/run_fusion.py"
+args = ["{dataset}", "{flight}"]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "outputs/phase1/fixes_{flight}.csv",
+    "outputs/phase2/odometry_{flight}.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+]
+outputs = [
+    "results/phase2_fusion_{flight}.csv",
+    "outputs/phase2/records_{flight}.jsonl",
+    "outputs/phase2/path_odometry_{flight}.csv",
+    "outputs/phase2/path_kalman_{flight}.csv",
+    "outputs/phase2/path_particle_{flight}.csv",
+]
+
+[[stage]]
+name = "geoanchor"
+script = "scripts/run_geoanchor.py"
+pending = "not run yet: GeoAnchor's environment is installed but has not been tried"
+
+[[stage]]
+name = "navigation"
+script = "scripts/run_navigation.py"
+# From the images, frame by frame; it reads no earlier stage. At 100 m the monitor is never usable.
+args = ["{dataset}", "{flight}", "--alert-limit", "200"]
+gpu_gb = 3.0  # XFeat and DINOv2 together
+weights = ["dinov2_vitb14_pretrain.pth", "xfeat.pt", "xfeat-lighterglue.pt"]
+inputs = [
+    "configs/flights.toml",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase2_navigation_{flight}_al200.csv",
+    "results/phase2_navigation_{flight}_al200_latency.csv",
+    "outputs/phase2/navigation_{flight}_al200.csv",
+    "outputs/phase2/navigation_details_{flight}_al200.csv",
+    "outputs/phase2/navigation_calibration_{flight}_al200.json",
+]
+
+# --- Phase 3: integrity ----------------------------------------------------------------------
+
+[[stage]]
+name = "false_fix"
+script = "scripts/train_false_fix.py"
+args = ["--one-flight", "{flight}"]  # a development check; the filter does not use it yet
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "outputs/phase1/true_location_{flight}.csv",
+    "outputs/phase1/wrong_location_{flight}.csv",
+    "outputs/phase1/fix_attempts_{flight}.csv",
+    "outputs/phase1/fixes_{flight}.csv",
+]
+outputs = ["outputs/phase3/false_fix_dev_check_{flight}/summary.csv"]
+
+[[stage]]
+name = "monitor"
+script = "scripts/run_monitor.py"
+args = ["{dataset}", "{flight}"]
+inputs = [
+    "outputs/phase2/path_particle_{flight}.csv",
+    "outputs/phase2/records_{flight}.jsonl",
+    "{dataset}/{flight}/satellite{flight}.tif",
+]
+outputs = [
+    "outputs/phase3/path_monitor_{flight}.csv",
+    "outputs/phase3/path_particle_bound_{flight}.csv",
+    "outputs/phase3/path_kalman_3sigma_{flight}.csv",
+    "outputs/phase3/path_constant_{flight}.csv",
+]
+
+# Scores and Stanford diagrams, one method at a time.
+
+[[stage]]
+name = "score_monitor"
+script = "scripts/evaluate_run.py"
+args = [
+    "--run", "outputs/phase3/path_monitor_{flight}.csv", "data/processed/{flight}/truth.csv",
+    "--name", "flight_{flight}_monitor", "--first-frame", "auto",
+]
+inputs = [
+    "outputs/phase3/path_monitor_{flight}.csv", "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",
+]
+outputs = ["outputs/evaluation/flight_{flight}_monitor_metrics.csv"]
+
+[[stage]]
+name = "score_particle_bound"
+script = "scripts/evaluate_run.py"
+args = [
+    "--run", "outputs/phase3/path_particle_bound_{flight}.csv",
+    "data/processed/{flight}/truth.csv", "--name", "flight_{flight}_particle_bound", "--first-frame", "auto",
+]
+inputs = [
+    "outputs/phase3/path_particle_bound_{flight}.csv", "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",
+]
+outputs = ["outputs/evaluation/flight_{flight}_particle_bound_metrics.csv"]
+
+[[stage]]
+name = "score_kalman_3sigma"
+script = "scripts/evaluate_run.py"
+args = [
+    "--run", "outputs/phase3/path_kalman_3sigma_{flight}.csv",
+    "data/processed/{flight}/truth.csv", "--name", "flight_{flight}_kalman_3sigma", "--first-frame", "auto",
+]
+inputs = [
+    "outputs/phase3/path_kalman_3sigma_{flight}.csv", "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",
+]
+outputs = ["outputs/evaluation/flight_{flight}_kalman_3sigma_metrics.csv"]
+
+[[stage]]
+name = "score_constant"
+script = "scripts/evaluate_run.py"
+args = [
+    "--run", "outputs/phase3/path_constant_{flight}.csv", "data/processed/{flight}/truth.csv",
+    "--name", "flight_{flight}_constant", "--first-frame", "auto",
+]
+inputs = [
+    "outputs/phase3/path_constant_{flight}.csv", "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",
+]
+outputs = ["outputs/evaluation/flight_{flight}_constant_metrics.csv"]
+
+# --- Phase 4: stress -------------------------------------------------------------------------
+
+[[stage]]
+name = "stress"
+script = "scripts/run_stress.py"
+args = ["{dataset}", "{flight}"]
+inputs = [
+    "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",  # says which frames are scored
+    "outputs/phase2/records_{flight}.jsonl",
+    "{dataset}/{flight}/satellite{flight}.tif",
+]
+outputs = ["results/phase4_stress_{flight}.csv"]
+
+# --- Showing it ------------------------------------------------------------------------------
+
+[[stage]]
+name = "failure_atlas"
+script = "scripts/failure_atlas.py"
+args = ["{dataset}", "{flight}"]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "outputs/phase1/retrieval_{flight}.csv",
+    "outputs/phase1/fixes_{flight}.csv",
+    "outputs/phase2/odometry_{flight}.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "outputs/failures/atlas_{flight}.html",
+    "outputs/failures/frames_{flight}.csv",
+]
+
+[[stage]]
+name = "replay"
+script = "scripts/export_replay.py"
+args = ["{dataset}", "{flight}"]
+inputs = [
+    "data/processed/{flight}/truth.csv",
+    "outputs/phase2/records_{flight}.jsonl",
+    "outputs/phase2/path_odometry_{flight}.csv",
+    "outputs/phase2/navigation_{flight}_al200.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+]
+outputs = ["web/data/{flight}.js"]
+
+[[stage]]
+name = "demo"
+script = "scripts/make_demo.py"
+args = ["{dataset}", "{flight}"]
+inputs = [
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "outputs/phase2/records_{flight}.jsonl",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = ["outputs/demo/demo_{flight}.webm"]
+
+# --- The main table --------------------------------------------------------------------------
+
+[[stage]]
+name = "main_table"
+script = "scripts/main_table.py"
+args = ["{flight}"]
+inputs = [
+    "configs/splits.toml",
+    "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",  # says which frames are scored
+    "results/phase2_navigation_{flight}_al200.csv",
+    "outputs/phase2/records_{flight}.jsonl",
+    "outputs/phase2/origin_{flight}.json",
+    "outputs/phase2/path_odometry_{flight}.csv",
+    "outputs/phase2/path_kalman_{flight}.csv",
+    "outputs/phase2/path_particle_{flight}.csv",
+    "outputs/phase2/navigation_{flight}_al200.csv",
+]
+outputs = ["results/main_table_{flight}.csv", "results/main_table_{flight}_matched.csv"]

@@ -15,6 +15,9 @@ reference monitor on the same frames (the columns ending in "matched").
     uv run python scripts/run_stress.py data/raw/uav_visloc_sample 03
     uv run python scripts/run_stress.py data/raw/uav_visloc_sample 03 --only "wrong fixes" jump
     uv run python scripts/run_stress.py --synthetic
+    uv run python scripts/run_stress.py data/raw/uav_visloc_sample 03 \\
+        --only "rising ground" "wrong fixes" --growth terms_root terms_ground \\
+        --out results/phase4_rising_ground_03.csv
 
 --only runs some of the tests and puts their rows into the table of earlier runs, so a long run
 can be done in pieces. Real flights need outputs/phase2/records_<flight>.jsonl from run_fusion.py.

@@ -360,6 +360,24 @@ inputs = [
 ]
 outputs = ["results/phase4_stress_{flight}.csv"]
 
+[[stage]]
+name = "rising_ground"
+script = "scripts/run_stress.py"
+# The monitor as tested against the one changed after the test.
+args = [
+    "{dataset}", "{flight}",
+    "--only", "rising ground", "wrong fixes",
+    "--growth", "terms_root", "terms_ground",
+    "--out", "results/phase4_rising_ground_{flight}.csv",
+]
+inputs = [
+    "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",  # says which frames are scored
+    "outputs/phase2/records_{flight}.jsonl",
+    "{dataset}/{flight}/satellite{flight}.tif",
+]
+outputs = ["results/phase4_rising_ground_{flight}.csv"]
+
 # --- Showing it ------------------------------------------------------------------------------
 
 [[stage]]

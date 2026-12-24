@@ -29,16 +29,19 @@ import numpy as np
 
 from smartdrone.data.records import Odometry, Record, first_fix, motions
 from smartdrone.fusion.calibration import first_leg
+from smartdrone.vision.odometry import Limits as OdometryLimits
 from smartdrone.vision.verify import Limits
 
 Span = tuple[int, int]
 NO_ODOMETRY = Odometry(0.0, 0.0, (0.0, 0.0, 0.0), False)
 ACCEPTED = Limits()  # the most rotation and scale a match may still need
+ODOMETRY = OdometryLimits()
 WRONG_FIX_SHIFT_M = 300.0
 # Agreeing wrong fixes also agree on a wrong rotation and scale, each up to this far off. They
 # would be easier to catch if they still measured the right ones.
 WRONG_ROTATION_DEG = 10.0
 WRONG_SCALE = 0.05
+HILL_M = 3000.0  # rising ground: one third up, one third level, one third down
 # Faults that come and go stay out of the first and last tenth of the flight, so the filter has
 # settled beforehand and there is time to see whether it recovers.
 CLEAR_SHARE = 0.1
@@ -193,15 +196,53 @@ def height_error(
     ground did not grow, so the scale of each fix makes up for the error. Flight 03 uses one
     fixed scale instead of the height, so there this stands for that scale being wrong.
     """
-    changed = []
     errors = 1 + _sign(seed) * percent / 100 * _ramp(records, drift)
-    for record, factor in zip(records, errors, strict=True):
-        factor = float(factor)
-        cov = tuple(value * factor**2 for value in record.odom.cov)
-        odom = replace(record.odom, de=record.odom.de * factor, dn=record.odom.dn * factor, cov=cov)
-        agl = None if record.agl is None else record.agl * factor
-        changed.append(_measure(replace(record, odom=odom, agl=agl), 0.0, 1 / factor))
-    return changed, _span(records)
+    changed = _stretch(records, errors)
+    return [
+        replace(record, agl=None if record.agl is None else record.agl * float(factor))
+        for record, factor in zip(changed, errors, strict=True)
+    ], _span(records)
+
+
+def rising_ground(records: list[Record], percent: float, seed: int) -> tuple[list[Record], Span]:
+    """A hill of this share of the flying height, over which the map does not match at all.
+
+    The camera comes closer to the ground and nothing on board says so. Every step is measured
+    too long, by 1 / (1 - share). The map stops matching because a hill looks different from
+    above than the flat map assumes. It is the two together that hurt, so all fixes are taken
+    away, which makes this the hard version. Test flight x05 is why this test exists. Its shape
+    and strengths are round numbers and were not fitted to that flight.
+    """
+    flown = flown_m(records)
+    where = _place(records, flown, HILL_M, seed)
+    corners = flown[where.start] + HILL_M * np.array([0, 1 / 3, 2 / 3, 1])
+    share = percent / 100 * np.interp(flown, corners, [0, 1, 1, 0])
+    changed = _stretch(records, 1 / (1 - share))
+    return _change(changed, where, lambda record: replace(record, fix=None))
+
+
+def _stretch(records: list[Record], factors: np.ndarray) -> list[Record]:
+    """Odometry steps times these factors, one per record, and all that a camera sees of it.
+
+    Two frames in a row show the change between their factors as a change of scale, and a step
+    whose change is more than odometry accepts is lost.
+    """
+    changed, before = [], factors[0]
+    for record, factor in zip(records, map(float, factors), strict=True):
+        odom, change = record.odom, float(before) / factor
+        before = factor
+        if odom.ok:
+            odom = replace(
+                odom,
+                de=odom.de * factor,
+                dn=odom.dn * factor,
+                cov=tuple(value * factor**2 for value in odom.cov),
+                zoom=None if odom.zoom is None else odom.zoom * change,
+            )
+            if odom.zoom is not None and abs(odom.zoom - 1) > ODOMETRY.max_scale_change:
+                odom = NO_ODOMETRY
+        changed.append(_measure(replace(record, odom=odom), 0.0, 1 / factor))
+    return changed
 
 
 def shifted_map(records: list[Record], metres: float, seed: int) -> tuple[list[Record], Span]:
@@ -311,6 +352,7 @@ TESTS = (
         "PL stays honest",
         whole_flight=True,
     ),
+    StressTest("rising ground", rising_ground, "% of height", (10, 20, 40), "PL grows, alarm"),
     StressTest("shifted map", shifted_map, "m", (50, 150, 300), "missed", 0, True),
     StressTest(
         "shifted map from take-off",

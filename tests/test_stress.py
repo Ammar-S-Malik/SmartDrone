@@ -1,5 +1,6 @@
 import copy
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -56,6 +57,18 @@ def test_a_heading_error_does_not_turn_the_ground():
                 old.heading_deg + old.fix.quality["rotation_deg"]
             )
     assert all(r.fix is None for r in BY_NAME["heading bias"].apply(records, 30.0, 0)[0])
+
+
+def test_rising_ground_stretches_the_steps_and_shows_in_the_zoom():
+    records = [replace(r, odom=replace(r.odom, zoom=0.99)) for r in _flight()]
+    changed, (first, last) = BY_NAME["rising ground"].apply(records, 20, 3)
+    steps = np.array([r.odom.de for r in changed]) / np.array([r.odom.de for r in records])
+    assert steps.max() == pytest.approx(1 / 0.8)
+    assert steps[first] == steps[last + 2] == pytest.approx(1)
+    # The changes of scale add up to the hill: 20% closer on top of it, and level again after it.
+    height = np.cumprod([r.odom.zoom / 0.99 for r in changed])
+    assert height == pytest.approx(1 / steps)
+    assert all(r.fix is None for r in changed[first : last + 1])
 
 
 def test_a_map_shift_that_was_calibrated_away_counts_double_on_the_way_back():

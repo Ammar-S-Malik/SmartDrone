@@ -7,14 +7,14 @@ image to the final answer: a position, and a radius the true position should be 
 Each section says what a part does, why it was chosen, and where it fails.
 
 **Status.** The whole loop runs on a real flight, one frame at a time: odometry, map search,
-matching, the particle filter and the integrity monitor ([the live loop](#the-live-loop)). The
-false-fix model is written, but no filter uses it yet (section 10). The test flights have not been
-run.
+matching, the particle filter and the integrity monitor ([the live loop](#the-live-loop)). A
+learned false-fix probability was tried and did not beat a fixed one, so no filter uses it (section 10).
+The test flights have not been run.
 
 **About the numbers.** Every measured number names the file in [`results/`](../results) it came
-from. All of them are from flight 03 of the UAV-VisLoc dataset. That is a development flight:
-settings were chosen while looking at it, and its ground scale was measured with ground truth over
-the whole flight, so other flights may do worse. Numbers called "settings" come from the code.
+from. Unless they say otherwise they are from flight 03 of the UAV-VisLoc dataset. That is a
+development flight: settings were chosen while looking at it, so other flights may do worse. The
+second development flight, x01, does (section 12). Numbers called "settings" come from the code.
 Numbers in worked examples are made up to show the arithmetic, unless they say otherwise.
 
 ## Contents
@@ -136,8 +136,7 @@ or match the wrong place.
 
 | Setting | Meaning | 03 | x01 |
 |---|---|---|---|
-| `gsd_m` | metres per pixel, the same for the whole flight | 0.1143 | |
-| `gsd_per_m` | metres per pixel for each metre above the ground | | 0.000247163 |
+| `gsd_per_m` | metres per pixel for each metre above the ground | 0.000247081 | 0.000247163 |
 | `ground_m` | ground level, taken off every recorded height | 0 | 10 |
 | `tile_m` | width of the square that retrieval compares | 210 | 180 |
 
@@ -145,14 +144,18 @@ or match the wrong place.
 the ground is 406 − 10 = 396 m. One pixel covers 0.000247163 × 396 = **0.0979 m**.
 
 **Tile size** follows from the scale. It is the largest square that stays inside a frame at any
-heading, so its diagonal has to fit the frame's short side. *On flight 03:* 2,652 pixels × 0.1143 =
-303 m, and 303 / √2 = 214, rounded down to **210 m**.
+heading, so its diagonal has to fit the frame's short side. *On flight 03:* one pixel covers
+0.000247081 × 466.1 = 0.1152 m, so the short side is 2,652 × 0.1152 = 305.5 m, and 305.5 / √2 = 216,
+rounded down to **210 m**.
 
-**Where it fails.** Flight 03's scale was measured with ground truth over the *whole* flight, not
-only the stretch with GPS. It feeds every odometry step and every map crop, so results on 03 are not
-free of later true positions. Measured on the GPS stretch alone it comes out 0.7% larger. The scale
-of x01 used its first 79 frames only. The method also assumes one flat ground level, and a wrong
-level does not show: the measured scale absorbs it.
+**Only the stretch with GPS is used:** the first 96 frames of flight 03 and the first 79 of x01.
+Before December 24, 2026, flight 03 used a scale of 0.1143 m per pixel, measured with ground truth
+over the *whole* flight. A drone could not have done that. The honest scale is 0.8% larger, and the
+flight was run again with it. The matcher tests at true and wrong places (section 6) still date from
+the old scale.
+
+**Where it fails.** The method assumes one flat ground level, and a wrong level does not show: the
+measured scale absorbs it.
 
 ### Tilt
 
@@ -186,7 +189,7 @@ north = ahead * cos(H) - right * sin(H)
 *Worked example.* H = 90° means flying east. With ahead = 10 m and right = 0: east = 10 × 1 = 10 and
 north = 10 × 0 = 0. Ahead is east, as it should be.
 
-**What it changed.** Using tilt in odometry cut the median error per step from 14.6 m to 7.8 m
+**What it changed.** Using tilt in odometry cut the median error per step from 14.7 m to 7.9 m
 (`results/phase2_odometry_03.csv`).
 
 **Where it fails.** The formulas assume flat ground. The swapped axes were found on flight 03. On
@@ -320,14 +323,14 @@ already north-up and to scale.
 
 | | First 1 | First 5 | First 10 |
 |---|---|---|---|
-| 4×4 grid | 71.7% | 85.7% | 89.5% |
-| One average | 50.9% | 71.6% | 77.0% |
+| 4×4 grid | 71.4% | 85.0% | 89.8% |
+| One average | 51.3% | 70.7% | 77.0% |
 | Random tiles | 0.1% | 0.6% | 1.2% |
 
 Candidates for one frame are kept at least 200 m apart. Otherwise the ten best would mostly be
 overlapping copies of one place.
 
-**Where it fails.** In 19.3% of frames the top candidate is more than 1 km away (same file). That is
+**Where it fails.** In 19.1% of frames the top candidate is more than 1 km away (same file). That is
 why retrieval only suggests places and never decides. The tile size, grid and spacing were chosen
 using a quarter of this same flight's frames, so these figures may flatter the method.
 
@@ -395,7 +398,7 @@ ground, so 1,536 attempts are far fewer independent trials than they seem.
 
 **On the whole map.** This is that harder test: every frame against its ten retrieved places, with
 no hint of where it is (`results/phase1_location_03.csv`). A fix was accepted in 89.1% of 768
-frames. With tilt corrected, the median error is 16.8 m, the largest is 34.5 m, and no fix was in
+frames. With tilt corrected, the median error is 16.8 m, the largest is 34.4 m, and no fix was in
 the wrong place altogether. Most of what is left is the mounting offset (section 2).
 
 **Where it fails.** Fields that all look alike, water, places that changed since the map was made,
@@ -422,7 +425,7 @@ speed, turn or change of scale are rejected instead of guessed. It uses SIFT fea
 because two frames taken seconds apart look alike and do not need a neural network.
 
 **Result** (`results/phase2_odometry_03.csv`): 99.7% of 767 steps measured, with a median error of
-7.8 m per step. After 73.9 km with no map corrections, the estimate is 2,820 m off, or 3.8% of the
+7.9 m per step. After 73.9 km with no map corrections, the estimate is 2,854 m off, or 3.9% of the
 distance.
 
 **Why the drift is so large.** Random errors partly cancel. A steady heading error does not, because
@@ -435,7 +438,7 @@ sideways error = distance * sin(heading error)
 *Worked example.* Over 2,000 m, a 2° error gives 2,000 × 0.035 = 70 m. A 5° error gives 174 m.
 
 This is also why correcting tilt halves the error per step but hardly changes the end error
-(2,820 m with, 2,773 m without). Tilt errors mostly cancel. Heading errors do not.
+(2,854 m with, 2,807 m without). Tilt errors mostly cancel. Heading errors do not.
 
 **Where it fails.** Water and plain fields offer few features. Turns are worse than straight
 flight, because an off-axis camera shifts the view one way before the turn and the other way after.
@@ -527,9 +530,14 @@ the one holding 99% of the weight.
 
 | | Median error | 90th percentile | Largest | Truth outside its own 99% radius |
 |---|---|---|---|---|
-| Odometry alone | 1,105 m | 1,996 m | 2,820 m | |
-| Kalman filter | 6.2 m | 14.0 m | 46.4 m | 8.2% |
-| Particle filter | 6.3 m | 14.3 m | 46.4 m | 8.0% |
+| Odometry alone | 1,114 m | 2,020 m | 2,848 m | |
+| Kalman filter | 6.3 m | 14.0 m | 243.5 m | 8.0% |
+| Particle filter | 6.3 m | 14.8 m | 234.8 m | 8.3% |
+
+**The largest error is one single frame, 288.** The aircraft turned during a gap of 46 seconds, so
+motion could not be measured, and the search of the whole map found no match it could accept. The
+filters guessed straight on. One frame later a fix brought the error down to 18 m. The live loop
+searches around its own estimate, found a fix at that same frame, and was 10 m off.
 
 **The Kalman filter does as well here.** Nothing on this flight shows that a particle filter is
 needed. The live loop uses one because it takes a separate chance of being false for each fix, and
@@ -854,19 +862,35 @@ brackets are 95% intervals from resampling 12 stretches of 5 km.
 
 | | Median error | HMI | Availability |
 |---|---|---|---|
-| Kalman filter, 3 standard deviations | 6.2 m | 0% | 100% |
-| Particle filter, its own 99% radius | 6.3 m | 0% | 100% |
-| Particle filter and monitor, `flat` | 6.3 m | 0% | 31.1% (17 to 47) |
-| Particle filter and monitor, `terms_root` | 6.3 m | 0% | 79.0% (70 to 87) |
-| **Live loop** with that monitor | 6.5 m | 0% | 78.7% (71 to 86) |
+| Kalman filter, 3 standard deviations | 6.3 m | 0% | 99.9% |
+| Particle filter, its own 99% radius | 6.3 m | 0% | 99.7% |
+| Particle filter, constant 50 m | 6.3 m | 0.1% | 100% |
+| Particle filter and monitor, `flat` | 6.3 m | 0% | 36.2% (18 to 57) |
+| Particle filter and monitor, `terms_root` | 6.3 m | 0% | 96.1% (91 to 100) |
+| **Live loop** with that monitor | 6.6 m | 0% | 96.6% (91 to 100) |
 
-**This table does not show that the monitor helps.** The largest error of the live loop was 74.5 m.
-Nothing came near 200 m, so there was nothing to catch, and a system without a monitor looks better.
-What the monitor does when something goes wrong can only be seen with injected faults (section 13).
+At a limit of 100 m the live loop is usable in 85.7% of frames (80 to 92), with no hazardous one. At
+50 m it never is: its level never went below 57 m, for the reason given in section 11.
 
-At limits of 50 and 100 m the monitor was never usable, for the reason given in section 11. The
-filter's own radius was usable almost always, but the truth was outside it in 8% of frames
-(section 9). The truth was never outside the live loop's level.
+**This table does not show that the monitor helps.** The live loop was never more than 40 m off, so
+there was nothing to catch, and a system without a monitor looks slightly better. The filter's own
+radius is right about the limit without being right about itself: the truth was outside it in 8% of
+frames (section 9). The truth was never outside the live loop's level.
+
+### Result on x01, a harder development flight
+
+738 frames after GPS is lost (`results/main_table_x01.csv`). Every leg crosses a wide river, and each
+image covers only a quarter of the ground.
+
+| | Median error | HMI | Availability at 100 m | at 200 m |
+|---|---|---|---|---|
+| Particle filter, its own 99% radius | 18.6 m | 0% | 73.2% (67 to 80) | 82.7% (78 to 87) |
+| Particle filter, constant 50 m | 18.6 m | 3.7% at 100 m, 0.3% at 200 m | 100% | 100% |
+| **Live loop** with the monitor | 18.7 m | 0% | 22.6% (12 to 33) | 34.0% (23 to 45) |
+
+The error passed 100 m seven times and the alarm was on each time. The filter's own radius also missed
+none of its own, but the truth was outside it in **42%** of frames. What the monitor does when
+something goes wrong shows best with injected faults (section 13).
 
 ## 13. Stress suite
 
@@ -1016,10 +1040,9 @@ whole system in the dark.
 
 ## 14. Known limits
 
-- One flight so far, and it is one used for development. The test flights have not been run.
-- The ground scale of that flight was measured with ground truth from all of it.
-- At alert limits of 50 and 100 m the monitor is never usable. The 2,000 m look-back alone costs more
-  than that.
+- Two flights so far, and both were used for development. The test flights have not been run.
+- At an alert limit of 50 m the monitor is never usable. At 100 m it depends on the ground: 86% of
+  frames on flight 03, 23% on x01, where the river crossings take most of the rest.
 - Mounting and scale are measured while GPS works. Without a first stretch of GPS, both are unknown.
 - The dataset's heading and height may themselves have been produced with GPS help. Tests with added
   errors are needed.
@@ -1039,8 +1062,8 @@ warning.
 
 - **[GeoAnchor](https://github.com/YusufGUNEL/GeoAnchor)** and its paper,
   [*Knowing When You Do Not Know*](https://arxiv.org/abs/2612.00042), combine odometry, satellite
-  matching and a particle filter on real flights. It is the closest work to this one and the intended
-  baseline. Using DINOv2 for retrieval follows it.
+  matching and a particle filter on real flights. It is the closest work to this one and the
+  [outside baseline](geoanchor_baseline.md). Using DINOv2 for retrieval follows it.
 - **[SASGeo](https://arxiv.org/abs/2607.07737)** defines a probability that a map fix is false.
 - **[Protection levels for vision-based pose estimation](https://arxiv.org/abs/2608.10023)** covers
   runway landing.
@@ -1058,4 +1081,4 @@ warning.
 - Section 11: `terms_root` and the look-back distances on flights that were not used to choose them.
 - Section 12: HMI and availability on the test flights. Until then, every result is from development.
 - Section 13: a test with an outdated map.
-- Section 15: the comparison with GeoAnchor on the same flights.
+- Section 15: the comparison with GeoAnchor beyond flight 03, and with injected faults.

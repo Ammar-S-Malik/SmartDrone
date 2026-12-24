@@ -215,11 +215,6 @@ outputs = [
 ]
 
 [[stage]]
-name = "geoanchor"
-script = "scripts/run_geoanchor.py"
-pending = "not run yet: GeoAnchor's environment is installed but has not been tried"
-
-[[stage]]
 name = "navigation"
 script = "scripts/run_navigation.py"
 # From the images, frame by frame; it reads no earlier stage.
@@ -239,6 +234,30 @@ outputs = [
     "outputs/phase2/navigation_{flight}_al200.csv",
     "outputs/phase2/navigation_details_{flight}_al200.csv",
     "outputs/phase2/navigation_calibration_{flight}_al200.json",
+]
+
+# Somebody else's system, run unchanged and scored on the same frames. It needs its own code and
+# environment beside this project: see docs/geoanchor_baseline.md.
+[[stage]]
+name = "geoanchor"
+script = "scripts/run_geoanchor.py"
+args = ["{dataset}", "{flight}"]
+gpu_gb = 3.0
+inputs = [
+    "{dataset}/{flight}/{flight}.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+    "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",
+    "outputs/phase2/records_{flight}.jsonl",
+    "outputs/phase2/path_odometry_{flight}.csv",
+    "outputs/phase2/path_kalman_{flight}.csv",
+    "outputs/phase2/path_particle_{flight}.csv",
+    "outputs/phase2/navigation_{flight}_al200.csv",
+]
+outputs = [
+    "results/phase2_geoanchor_{flight}.csv",
+    "outputs/phase2/path_geoanchor_{flight}.csv",
 ]
 
 # --- Phase 3: integrity ----------------------------------------------------------------------

@@ -37,7 +37,7 @@ import pandas as pd
 from evaluate_run import first_scored
 from main_table import scaled_to
 from run_monitor import CONSTANT_M, SEGMENT_M, SYNTHETIC_AREA_M2, legged_flight
-from smartdrone.data.records import Record, read_records, sensors
+from smartdrone.data.records import Record, motions, read_records, sensors
 from smartdrone.data.uav_visloc import load_truth
 from smartdrone.eval.metrics import ALERT_LIMITS_M, Run, bootstrap, evaluate, events
 from smartdrone.eval.stress import TESTS, Span
@@ -130,7 +130,8 @@ def navigate(
     else:
         kalman = run_kalman(records)
         positions, radii = run_particles(records, area_m2, seed=seed)
-    motion = np.array([(record.odom.de, record.odom.dn) for record in records])
+    # With the gaps filled as the filters fill them. The raw numbers of a failed step are zeros.
+    motion, _ = motions(records, KalmanSettings().missing_sigma_mps)
     motion_ok = np.array([record.odom.ok for record in records])
     fixed = np.array([record.fix is not None for record in records])
     fixes = np.array([(r.fix.e, r.fix.n) if r.fix else (np.nan, np.nan) for r in records])
@@ -237,13 +238,10 @@ def matched(blocks: list[Run], limit: float, target_pct: float) -> dict[str, flo
     """
     names = ("availability_matched_pct", "hmi_matched_pct", "hmi_matched_low_pct")
     names = (*names, "hmi_matched_high_pct")
-    same = scaled_to(pooled(blocks), limit, target_pct)
-    if same is None:
+    scaled = scaled_to(blocks, limit, target_pct)
+    if scaled is None:
         return dict.fromkeys(names, np.nan)
-    ends = np.cumsum([len(block) for block in blocks])[:-1]
-    levels = np.split(same.protection_m, ends)
-    scaled = [replace(b, protection_m=level) for b, level in zip(blocks, levels, strict=True)]
-    rates = evaluate([same], (limit,)).iloc[0]
+    rates = evaluate([pooled(scaled)], (limit,)).iloc[0]
     low, high = bootstrap(scaled, limit)[:, 1]
     return dict(zip(names, (rates.availability_pct, rates.hmi_pct, low, high), strict=True))
 
@@ -380,9 +378,9 @@ def main() -> None:
     parser.add_argument(
         "--options",
         nargs="*",
-        default=["independent_exit"],
+        default=[],
         choices=MONITOR_OPTIONS,
-        help="monitor options to use",
+        help="monitor options to use (default: none, as in flight)",
     )
     parser.add_argument(
         "--growth",
@@ -439,7 +437,8 @@ def main() -> None:
     table = table.round(4)
     merge(table, out_csv).to_csv(out_csv, index=False, float_format="%.6g")
     what = f"{args.runs} INVENTED flights, not a result" if args.synthetic else f"Flight {name}"
-    print(f"\n{what}, alert limit {args.show_limit:.0f} m, monitors with {', '.join(options)}")
+    print(f"\n{what}, alert limit {args.show_limit:.0f} m")
+    print(f"monitor options: {', '.join(options) or 'none'}")
     show(table, args.show_limit)
     print(f"\n{len(cases)} runs in {time.perf_counter() - start:.0f} s, all limits in {out_csv}")
 

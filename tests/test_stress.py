@@ -1,10 +1,16 @@
 import copy
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 from smartdrone.data.records import Fix, Odometry, Record
+from smartdrone.eval.metrics import Run
 from smartdrone.eval.stress import TESTS
 from smartdrone.vision.degrade import DEGRADATIONS
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+from run_stress import matched  # noqa: E402
 
 BY_NAME = {test.name: test for test in TESTS}
 
@@ -74,3 +80,24 @@ def test_degraded_images_repeat_and_leave_the_input_alone(name):
     np.testing.assert_array_equal(worse, DEGRADATIONS[name](image, 0.5))
     assert worse.dtype == np.uint8 and not np.array_equal(worse, before)
     np.testing.assert_array_equal(DEGRADATIONS[name](image, 0), before)
+
+
+def test_methods_are_compared_at_the_same_availability():
+    where = np.arange(4.0)
+    # Two placements of a fault. The levels are all too large to be usable at 100 m, and one is
+    # out of all proportion too small for its error.
+    blocks = [
+        Run(
+            np.array([10.0, 10.0, 300.0, 10.0]),
+            np.array([200.0, 220.0, 210.0, 900.0]),
+            where,
+            where,
+        ),
+        Run(
+            np.array([10.0, 10.0, 10.0, 10.0]), np.array([240.0, 250.0, 900.0, 900.0]), where, where
+        ),
+    ]
+    row = matched(blocks, 100.0, 50.0)
+    assert row["availability_matched_pct"] == 50  # the four smallest of eight levels
+    assert row["hmi_matched_pct"] == 12.5  # one of them claims 100 m while 300 m off
+    assert np.isnan(matched(blocks, 100.0, 0.0)["hmi_matched_pct"])

@@ -30,7 +30,7 @@ from smartdrone.geo.frames import LocalFrame
 from smartdrone.geo.maps import SatelliteMap
 from smartdrone.integrity.features import summary_features
 from smartdrone.vision.cross_check import MapFit, cross_check, distance_between, on_map
-from smartdrone.vision.fix import CROP_M, GSD, SIZE_PX, fit_frame, prepare_frame
+from smartdrone.vision.fix import SIZE_PX, fit_frame, prepare_frame
 from smartdrone.vision.matchers import load
 
 ELSEWHERE_M = 100.0  # as in locate_frames.py: further from the winner is another place
@@ -54,12 +54,15 @@ def pick(attempts: pd.DataFrame) -> dict[str, pd.Series]:
     return chosen
 
 
-def compare(match, prepared, candidates: list) -> tuple[list[dict], list[dict]]:
-    """One frame's rows for the comparison file and for the feature file."""
+def compare(match, prepared, candidates: list, gsd: float) -> tuple[list[dict], list[dict]]:
+    """One frame's rows for the comparison file and for the feature file.
+
+    gsd is the metres per pixel of the crops.
+    """
     rows, fits, placed = [], [], []
     for candidate, tried, place, crop in candidates:
         fit, matches = fit_frame(match, *prepared, crop, with_features=True)
-        aliked = on_map(fit, place.lat, place.lon, SIZE_PX, GSD)
+        aliked = on_map(fit, place.lat, place.lon, SIZE_PX, gsd)
         xfeat = None
         if tried.accepted:
             xfeat = MapFit(tried.image_lat, tried.image_lon, tried["scale"], tried.rotation_deg)
@@ -200,9 +203,9 @@ def main() -> None:
             candidates = []
             for candidate, tried in pick(attempts[frame.index]).items():
                 place = places.loc[(frame.index, tried["rank"])]
-                crop = sat.crop(place.lat, place.lon, CROP_M, GSD)
+                crop = sat.crop(place.lat, place.lon, config.crop_m, config.crop_m / SIZE_PX)
                 candidates.append((candidate, tried, place, cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)))
-            return prepare_frame(frame, config.gsd(frame)), candidates
+            return prepare_frame(frame, config.gsd(frame), config.crop_m), candidates
 
         # One worker reads the next frame's images while this one is matched.
         with ThreadPoolExecutor(1) as pool:
@@ -211,7 +214,7 @@ def main() -> None:
                 inputs = ahead.result()
                 if count + 1 < len(todo):
                     ahead = pool.submit(read, todo[count + 1])
-                new_rows, new_features = compare(match, *inputs)
+                new_rows, new_features = compare(match, *inputs, config.crop_m / SIZE_PX)
                 rows += new_rows
                 features += new_features
                 if args.gentle:

@@ -14,9 +14,6 @@ from smartdrone.vision.matchers import Matcher
 from smartdrone.vision.northup import north_up
 from smartdrone.vision.verify import Fit, fit_matches
 
-# Metres per frame pixel. Measured on flight 03 with ground truth (scripts/check_alignment.py).
-# Right for that flight only: take the scale of any other from data/flight_config.py.
-DRONE_GSD = 0.1143
 SIZE_PX = 960  # both images given to the matchers are this wide and tall
 # Ground covered by both, and metres per pixel. These too suit flight 03. A flight whose frames
 # cover less ground has a smaller crop_m in configs/flights.toml, and so finer pictures.
@@ -25,7 +22,7 @@ CROP_M = SIZE_PX * GSD  # 600 m
 
 
 def prepare_frame(
-    frame: Frame, drone_gsd: float = DRONE_GSD, crop_m: float = CROP_M
+    frame: Frame, drone_gsd: float, crop_m: float = CROP_M
 ) -> tuple[np.ndarray, np.ndarray]:
     """(north-up grayscale frame, mask of pixels safely inside it).
 

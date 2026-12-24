@@ -326,8 +326,7 @@ def main() -> None:
         known = load_truth(prepared).set_index("frame").loc[[f.index for f in frames[:gps]]]
         gps_en = list(np.c_[origin.to_en(known.lat.to_numpy(), known.lon.to_numpy())])
         settings = MonitorSettings(alert_limit_m=args.alert_limit, growth=args.growth)
-        # A replay has only the crops of locate_frames.py, which are 600 m wide on any flight.
-        reach_m = SearchSettings.reach_m if args.replay else crop_reach(config.crop_m)
+        reach_m = crop_reach(config.crop_m)
         area_m2 = float(np.prod(high - low))
         path, details, mounting = navigate(
             args.flight, frames, front, origin, area_m2, settings, gps_en, reach_m

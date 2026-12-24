@@ -35,7 +35,7 @@ from smartdrone.geo.frames import LocalFrame
 from smartdrone.geo.maps import SatelliteMap
 from smartdrone.vision import dinov2, matchers
 from smartdrone.vision.degrade import DEGRADATIONS
-from smartdrone.vision.fix import CROP_M, GSD, prepare_frame
+from smartdrone.vision.fix import SIZE_PX, prepare_frame
 from smartdrone.vision.retrieval import TileIndex, tile_corners
 
 EVERY = 8
@@ -82,14 +82,15 @@ def prepare(frame: Frame, config: FlightConfig, folder: Path) -> list[tuple]:
     inputs = []
     for condition in CONDITIONS:
         worse = worsen(frame, image, *condition, folder)
-        inputs.append((dinov2.frame_tile(worse, gsd, config.tile_m), prepare_frame(worse, gsd)))
+        view = prepare_frame(worse, gsd, config.crop_m)
+        inputs.append((dinov2.frame_tile(worse, gsd, config.tile_m), view))
     return inputs
 
 
 def contact_sheet(frame: Frame, config: FlightConfig, out: Path) -> None:
     """The middle of one frame under every condition, at the scale the matcher works at."""
     image = cv2.imread(str(frame.image_path))
-    shrink = config.gsd(frame) / GSD
+    shrink = config.gsd(frame) * SIZE_PX / config.crop_m
     lines = []
     with tempfile.TemporaryDirectory() as folder:
         for kind, levels in STRENGTHS.items():
@@ -242,7 +243,8 @@ def main() -> None:
                 # Different conditions often lead to the same places, so crops are read once.
                 crops = {
                     tile: cv2.cvtColor(
-                        sat.crop(lat[tile], lon[tile], CROP_M, GSD), cv2.COLOR_RGB2GRAY
+                        sat.crop(lat[tile], lon[tile], config.crop_m, config.crop_m / SIZE_PX),
+                        cv2.COLOR_RGB2GRAY,
                     )
                     for tile in np.unique(found[found >= 0])
                 }
@@ -259,7 +261,8 @@ def main() -> None:
                             "similarity": similar,
                         }
                     )
-                    tried = attempt(match, frame, (view, [crops[t] for t in tiles]), places)
+                    inputs_here = (view, [crops[t] for t in tiles])
+                    tried = attempt(match, frame, inputs_here, places, config.crop_m)
                     rows += [
                         {"kind": kind, "strength": strength, **row}
                         | {"place_lat": lat[tile], "place_lon": lon[tile]}

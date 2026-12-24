@@ -15,7 +15,6 @@ import torch
 from kornia.feature.dedode.transformer.dinov2 import vit_base
 
 from smartdrone.data.uav_visloc import Frame
-from smartdrone.vision.fix import DRONE_GSD
 from smartdrone.vision.northup import north_up
 
 WEIGHTS = "https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth"
@@ -30,7 +29,7 @@ BATCH = 96
 Embedder = Callable[[list[np.ndarray]], np.ndarray]
 
 
-def frame_tile(frame: Frame, drone_gsd: float = DRONE_GSD, tile_m: float = TILE_M) -> np.ndarray:
+def frame_tile(frame: Frame, drone_gsd: float, tile_m: float = TILE_M) -> np.ndarray:
     """The middle of a frame as a north-up RGB tile, at the same scale as the map tiles.
 
     drone_gsd is metres per full-size frame pixel, tile_m the width of the tile on the ground.

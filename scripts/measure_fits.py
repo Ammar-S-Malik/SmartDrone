@@ -20,7 +20,7 @@ import rasterio
 from smartdrone.data import flight_config
 from smartdrone.data.uav_visloc import load_frames
 from smartdrone.geo.maps import SatelliteMap
-from smartdrone.vision.fix import CROP_M, GSD, fit_frame, prepare_frame
+from smartdrone.vision.fix import SIZE_PX, fit_frame, prepare_frame
 from smartdrone.vision.matchers import load
 
 FOLDER = Path("outputs/phase1")
@@ -51,10 +51,11 @@ def main() -> None:
         SatelliteMap(flight_dir / f"satellite{args.flight}.tif") as sat,
     ):
         for count, (index, group) in enumerate(fitted.groupby("frame")):
-            prepared = prepare_frame(frames[index], config.gsd(frames[index]))
+            prepared = prepare_frame(frames[index], config.gsd(frames[index]), config.crop_m)
             for before in group.itertuples():
                 place = places.loc[(index, before.rank)]
-                crop = cv2.cvtColor(sat.crop(place.lat, place.lon, CROP_M, GSD), cv2.COLOR_RGB2GRAY)
+                crop = sat.crop(place.lat, place.lon, config.crop_m, config.crop_m / SIZE_PX)
+                crop = cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)
                 fit, matches = fit_frame(match, *prepared, crop, with_features=True)
                 changed += (matches, fit.inliers) != (before.matches, before.inliers)
                 rows.append({"frame": index, "rank": before.rank} | fit.features)

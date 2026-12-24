@@ -22,7 +22,7 @@ from smartdrone.data.uav_visloc import load_frames, load_truth
 from smartdrone.geo.camera import tilt_offset
 from smartdrone.geo.frames import LocalFrame
 from smartdrone.geo.maps import SatelliteMap
-from smartdrone.vision.fix import CROP_M, GSD, SIZE_PX, fit_frame, prepare_frame
+from smartdrone.vision.fix import CROP_M, SIZE_PX, fit_frame, prepare_frame
 from smartdrone.vision.matchers import load
 
 ELSEWHERE_M = 100.0  # a fit further than this from the chosen one is a rival place
@@ -186,8 +186,8 @@ def main() -> None:
 
         def read(frame):
             places = candidates[frame.index].itertuples()
-            crops = [sat.crop(place.lat, place.lon, CROP_M, GSD) for place in places]
-            return prepare_frame(frame, config.gsd(frame)), [
+            crops = [sat.crop(p.lat, p.lon, config.crop_m, config.crop_m / SIZE_PX) for p in places]
+            return prepare_frame(frame, config.gsd(frame), config.crop_m), [
                 cv2.cvtColor(c, cv2.COLOR_RGB2GRAY) for c in crops
             ]
 
@@ -198,7 +198,7 @@ def main() -> None:
                 inputs = ahead.result()
                 if count + 1 < len(todo):
                     ahead = pool.submit(read, todo[count + 1])
-                rows += attempt(match, frame, inputs, candidates[frame.index])
+                rows += attempt(match, frame, inputs, candidates[frame.index], config.crop_m)
                 if count % 25 == 24:
                     save()
                     print(f"frame {frame.index}", flush=True)

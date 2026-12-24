@@ -89,13 +89,11 @@ def draw_path(flight: str, truth_csv: Path) -> None:
         name: np.nanmax(read_run(path, truth_csv, first).error_m)
         for name, path in ((ODOMETRY, odometry_csv), (LIVE, live_path(flight)))
     }
-    # Flight 03's scale was measured with true positions from after GPS is lost too.
-    scale = " The image scale came from the whole flight." if flight == "03" else ""
     figure = new_figure(
         f"Largest error: {worst_m[ODOMETRY] / 1000:.1f} km by motion alone, "
         f"{worst_m[LIVE]:.0f} m with map fixes",
         (WIDTH_IN, 6.2),
-        f"Flight {flight}, real images. GPS gives positions on the first leg only.{scale}",
+        f"Flight {flight}, real images. GPS gives positions on the first leg only.",
     )
     axes = style(figure.add_subplot())
     axes.plot(*true.T, color="#c2c2c2", linewidth=6, solid_capstyle="round", label="True path")

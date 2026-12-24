@@ -1,4 +1,4 @@
-"""The scale of each flight: flight 03 keeps its measured one, an unknown flight is refused."""
+"""The scale of each flight comes from its own table, and an unknown flight is refused."""
 
 import pytest
 from smartdrone.data import flight_config
@@ -10,16 +10,16 @@ def _frame(height_m):
     return Frame(0, 0.0, None, height_m, 0.0, 0.0, 0.0, 0.0)
 
 
-def test_flight_03_keeps_the_scale_behind_every_saved_result():
+def test_flight_03_has_the_scale_behind_every_saved_result():
     config = flight_config.load("03")
-    frames = [_frame(466.14), _frame(465.2)]
-    assert config.above_ground(frames) == frames
-    assert [config.gsd(frame) for frame in frames] == [0.1143, 0.1143]
+    frame = _frame(466.14)  # its height was recorded above the ground
+    assert config.above_ground([frame]) == [frame]
+    assert config.gsd(frame) == pytest.approx(0.11517, abs=1e-5)
 
 
 def test_the_matching_crops_follow_the_size_of_the_frames():
     # Frame sizes in pixels as stored; 396 m is the usual height of x01 above the ground.
-    assert crop_width(3976, 2652, 0.1143) == 600 == flight_config.load("03").crop_m
+    assert crop_width(3976, 2652, 0.1152) == 600 == flight_config.load("03").crop_m
     x01 = flight_config.load("x01")
     assert crop_width(1876, 1876, x01.gsd(_frame(396.0))) == 300 == x01.crop_m
     assert crop_width(1000, 1000, 0.05) == 300  # a finer picture would exceed the map

@@ -21,12 +21,14 @@
 #              600 if left out, which wastes detail when frames cover much less than 454 x 303 m.
 
 [03]
-# Measured with ground truth over the whole flight (scripts/check_alignment.py), not only over
-# a first stretch with GPS. One value is enough: the height stays within 2.6 m of 466 m.
-gsd_m = 0.1143
+# Measured on frames 0 to 95, while GPS worked. At 466 m it gives 0.1151 m per pixel:
+#   calibrate_scale.py data/raw/uav_visloc_sample 03 --ground-m 0 --gps-frames 96 --sample 60
+#   --matcher xfeat
+# Results from before December 24 used 0.1143, measured with true positions of the whole flight.
+gsd_per_m = 0.000247081
 ground_m = 0.0
-tile_m = 210.0  # 2652 px * 0.1143 / sqrt(2) = 214
-crop_m = 600.0  # 1.6 * sqrt(454 * 303) = 594
+tile_m = 210.0  # 2652 px * 0.1151 / sqrt(2) = 216
+crop_m = 600.0  # 1.6 * sqrt(458 * 305) = 598
 
 [x01]
 # Extended set, a DEVELOPMENT flight. The recorded altitude (406 m) is not above the ground.

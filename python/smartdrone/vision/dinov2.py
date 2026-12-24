@@ -19,8 +19,8 @@ from smartdrone.vision.northup import north_up
 
 WEIGHTS = "https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth"
 TILE_PX = 224  # 16 x 16 patches
-# The largest square, rounded down, that stays inside the 303 m wide frame at any heading:
-# its diagonal must fit, and 303 / sqrt(2) = 214. That is flight 03; see tile_m in flights.toml.
+# The largest square, rounded down, that stays inside the 305 m wide frame at any heading:
+# its diagonal must fit, and 305 / sqrt(2) = 216. That is flight 03; see tile_m in flights.toml.
 TILE_M = 210.0
 TILE_GSD = TILE_M / TILE_PX
 GRID = 4  # cells per side

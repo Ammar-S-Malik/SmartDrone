@@ -144,6 +144,7 @@ def summarise(fixes: pd.DataFrame, attempts: pd.DataFrame, truth: pd.DataFrame) 
                 # The same frames are compared, so this cannot come from harder ground.
                 "newly_false": int((false & ~part.frame.isin(false_anyway)).sum()),
                 "median_good_m": part.error[part.error <= FALSE_FIX_M].median(),
+                "largest_error_m": part.error.max(),
             }
         )
     return pd.DataFrame(rows)

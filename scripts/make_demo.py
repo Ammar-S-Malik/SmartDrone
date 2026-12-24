@@ -48,6 +48,7 @@ from pathlib import Path
 import cv2
 import matplotlib.font_manager as fonts
 import numpy as np
+import pandas as pd
 import rasterio
 from PIL import Image, ImageDraw, ImageFont
 from run_stress import Case, load_flight, navigate, run_case, seeds, tabulate
@@ -186,7 +187,9 @@ def tell(run: Shown, short: bool) -> list[Beat]:
         f"Now a fault is put in on purpose: {FAULT_FRAMES} photos in a row are matched to a place "
         f"{WRONG_FIX_SHIFT_M:.0f} m away."
     )
-    alone = f"NO MONITOR: {off:.0f} m wrong, and still sure to be within {claim:.0f} m. No alarm."
+    alone = (
+        f"NO MONITOR: about {off:.0f} m wrong, and still sure to be within {claim:.0f} m. No alarm."
+    )
     alarm = (
         "WITH MONITOR: this jump does not fit the measured motion. The circle grows, and the "
         "alarm is on."
@@ -254,6 +257,19 @@ def tell(run: Shown, short: bool) -> list[Beat]:
     if any(after.first < before.first for before, after in zip(story, story[1:], strict=False)):
         raise SystemExit("the captions run backwards in time: try another --fault-seed")
     return story
+
+
+def test_verdict() -> str:
+    """What the test flights said about the monitor, from the report of test_report.py."""
+    table = pd.read_csv("results/test_matched.csv")
+    table = table[(table.case == "as flown") & (table.alert_limit_m == LIMIT_M)]
+    if (table.verdict == "better than the baseline").all():
+        return "On test flights it had not seen, the monitor beat all three simpler methods."
+    missed = pd.read_csv("results/test_silent_errors.csv").largest_error_m.max()
+    return (
+        "On test flights it had not seen, the monitor did NOT beat simpler methods, and it "
+        f"missed a real error of {missed:.0f} m."
+    )
 
 
 class Screen:
@@ -548,7 +564,8 @@ class Screen:
             f"Shares of photos, limit {LIMIT_M:.0f} m unless stated; each fault is scored until 5 "
             f"km after it. One flight ({flight}), which was also used to build the system."
         )
-        self.paragraph(draw, 60, 622, words, 21, 1160, DIM)
+        self.paragraph(draw, 60, 582, words, 21, 1160, DIM)
+        self.paragraph(draw, 60, 650, test_verdict(), 23, 1160, TROUBLE, True)
         return np.asarray(image)
 
     def source_card(self, flight: str, plain: bool) -> np.ndarray:

@@ -9,7 +9,8 @@ Each section says what a part does, why it was chosen, and where it fails.
 **Status.** The whole loop runs on a real flight, one frame at a time: odometry, map search,
 matching, the particle filter and the integrity monitor ([the live loop](#the-live-loop)). A
 learned false-fix probability was tried and did not beat a fixed one, so no filter uses it (section 10).
-The test flights have not been run.
+Four test flights were then run once with every setting frozen. **The monitor did not beat simpler methods
+there** (section 12).
 
 **About the numbers.** Every measured number names the file in [`results/`](../results) it came
 from. Unless they say otherwise they are from flight 03 of the UAV-VisLoc dataset. That is a
@@ -155,7 +156,10 @@ flight was run again with it. The matcher tests at true and wrong places (sectio
 the old scale.
 
 **Where it fails.** The method assumes one flat ground level, and a wrong level does not show: the
-measured scale absorbs it.
+measured scale absorbs it. If the ground rises later in the flight, nothing corrects the scale once map
+fixes stop. On test flight x05 measured steps came out 1.5 times too long that way, and the error reached
+482 m without an alarm (`results/test_silent_errors.csv`). Rising ground is the likely cause and has not
+been checked against an elevation map.
 
 ### Tilt
 
@@ -803,6 +807,9 @@ document used them unless it says so.
 
 - **A shifted map.** Every fix is wrong by the same amount, they all agree, and odometry measures
   motion, not position. Only a second map or sensor could reveal it.
+- **Wrong odometry between fixes.** Without a fix, the estimate and the older position are both carried by
+  the same motion, so they agree however wrong it is. The level then stands still. This let the worst error
+  of the test through (section 12).
 - **A false run that begins without a contradiction.** Before the first position is confirmed, or
   while odometry is blind over water, nothing speaks against it, so no witness is called.
 - **A false run that outlasts the witness**, by more than 6 km, or one so near the truth that the two
@@ -891,6 +898,25 @@ image covers only a quarter of the ground.
 The error passed 100 m seven times and the alarm was on each time. The filter's own radius also missed
 none of its own, but the truth was outside it in **42%** of frames. What the monitor does when
 something goes wrong shows best with injected faults (section 13).
+
+### Result on the test flights
+
+Code: [`setup_flight.py`](../scripts/setup_flight.py), [`test_report.py`](../scripts/test_report.py),
+[`explain_test.py`](../scripts/explain_test.py)
+
+The [protocol](test_protocol.md) fixed everything first, and each flight was run once. Two of the four, x08
+and x10, stopped at set-up: too few frames matched to measure the scale. They count as never available.
+The monitor against each baseline, scaled to the same availability, at 200 m
+(`results/test_matched.csv`):
+
+| | Available | Monitor's HMI | Kalman, 3 sigma | Filter's own radius | Constant radius |
+|---|---|---|---|---|---|
+| Four flights as flown | 14.3% | 0.06% | 0% | 0% | 0.42% |
+| Two flights with wrong fixes put in | 20.4% | 1.1% | 4.1% | 4.4% | 5.2% |
+
+The first row fails the rule set beforehand, by one frame. The second is better than all three, but with
+two flights only the interval against the constant radius stays above zero. What went wrong is in the
+[write-up](writeup.md#6-the-test-four-new-flights).
 
 ## 13. Stress suite
 
@@ -1040,13 +1066,16 @@ whole system in the dark.
 
 ## 14. Known limits
 
-- Two flights so far, and both were used for development. The test flights have not been run.
+- Two development flights and four test flights, of which two could not be started. On the others the
+  monitor did not beat simpler methods.
+- Between map fixes the monitor compares odometry with itself, so it cannot see a wrong scale.
 - At an alert limit of 50 m the monitor is never usable. At 100 m it depends on the ground: 86% of
   frames on flight 03, 23% on x01, where the river crossings take most of the rest.
 - Mounting and scale are measured while GPS works. Without a first stretch of GPS, both are unknown.
 - The dataset's heading and height may themselves have been produced with GPS help. Tests with added
   errors are needed.
-- Heights are used as recorded. Terrain height is not subtracted.
+- Heights are used as recorded. Terrain height is not subtracted, and that probably caused the worst error
+  in the test.
 - Each fix is given the same accuracy, however good its match: 15 m per axis on the GPS leg, and the
   measured spread after it.
 - Each fix is given the same 5% chance of being false (section 10).
@@ -1078,7 +1107,8 @@ warning.
 ## 16. Still open
 
 - Section 10: the false-fix model needs flights with many more real blunders before it is worth another try.
-- Section 11: `terms_root` and the look-back distances on flights that were not used to choose them.
-- Section 12: HMI and availability on the test flights. Until then, every result is from development.
+- Section 2: terrain height from an elevation map, and why set-up fails on x08 and x10.
+- Section 11: a level that grows with every step since the last map fix, whatever odometry says. It would have to
+  be tested on flights nobody has looked at, such as 09, 11, 16 and 17.
 - Section 13: a test with an outdated map.
 - Section 15: the comparison with GeoAnchor beyond flight 03, and with injected faults.

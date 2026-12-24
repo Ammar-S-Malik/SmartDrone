@@ -222,7 +222,7 @@ pending = "not run yet: GeoAnchor's environment is installed but has not been tr
 [[stage]]
 name = "navigation"
 script = "scripts/run_navigation.py"
-# From the images, frame by frame; it reads no earlier stage. At 100 m the monitor is never usable.
+# From the images, frame by frame; it reads no earlier stage.
 args = ["{dataset}", "{flight}", "--alert-limit", "200"]
 gpu_gb = 3.0  # XFeat and DINOv2 together
 weights = ["dinov2_vitb14_pretrain.pth", "xfeat.pt", "xfeat-lighterglue.pt"]

@@ -4,16 +4,16 @@ alert_limit_m,method,data,split,first_frame,frames,target_availability_pct,avail
 50,"Particle filter, own 99% radius",real,development,96,672,0,,,,
 50,"Particle filter + monitor, flat",real,development,96,672,0,,,,
 50,"Particle filter + monitor, terms_root",real,development,96,672,0,,,,
-50,Live loop with that monitor,real,development,96,672,0,,,,
-100,"Kalman filter, 3 sigma",real,development,96,672,0,,,,
-100,"Particle filter, constant 50 m",real,development,96,672,0,,,,
-100,"Particle filter, own 99% radius",real,development,96,672,0,,,,
-100,"Particle filter + monitor, flat",real,development,96,672,0,,,,
-100,"Particle filter + monitor, terms_root",real,development,96,672,0,,,,
-100,Live loop with that monitor,real,development,96,672,0,,,,
-200,"Kalman filter, 3 sigma",real,development,96,672,79.02,79.02,0,0,0
-200,"Particle filter, constant 50 m",real,development,96,672,79.02,100,0,0,0
-200,"Particle filter, own 99% radius",real,development,96,672,79.02,79.02,0,0,0
-200,"Particle filter + monitor, flat",real,development,96,672,79.02,79.02,0,0,0
-200,"Particle filter + monitor, terms_root",real,development,96,672,79.02,79.02,0,0,0
-200,Live loop with that monitor,real,development,96,672,79.02,79.17,0,0,0
+50,"Live loop, terms_root monitor",real,development,96,672,0,,,,
+100,"Kalman filter, 3 sigma",real,development,96,672,80.95,80.95,0,0,0
+100,"Particle filter, constant 50 m",real,development,96,672,80.95,100,0.1488,0,0.4823
+100,"Particle filter, own 99% radius",real,development,96,672,80.95,80.95,0,0,0
+100,"Particle filter + monitor, flat",real,development,96,672,80.95,80.95,0,0,0
+100,"Particle filter + monitor, terms_root",real,development,96,672,80.95,80.95,0,0,0
+100,"Live loop, terms_root monitor",real,development,96,672,80.95,80.95,0,0,0
+200,"Kalman filter, 3 sigma",real,development,96,672,96.13,96.13,0,0,0
+200,"Particle filter, constant 50 m",real,development,96,672,96.13,100,0.1488,0,0.4823
+200,"Particle filter, own 99% radius",real,development,96,672,96.13,96.13,0,0,0
+200,"Particle filter + monitor, flat",real,development,96,672,96.13,96.13,0,0,0
+200,"Particle filter + monitor, terms_root",real,development,96,672,96.13,96.13,0,0,0
+200,"Live loop, terms_root monitor",real,development,96,672,96.13,96.13,0,0,0

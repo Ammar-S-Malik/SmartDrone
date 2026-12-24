@@ -1,0 +1,237 @@
+{
+  "notes": [
+    "error_m is the distance to the truth, protection_m the radius the system claims.",
+    "null in protection_m: nothing was promised. Python uses inf, so it is an alarm.",
+    "null in error_m: there was no position to judge. It is never an error by itself.",
+    "null in an answer: there is nothing to take a median or a maximum of."
+  ],
+  "position_error": [
+    {
+      "name": "three_four_five",
+      "why": "Triangles with whole-number sides, and a frame without a position.",
+      "input": {"estimate_en": [[30.0, 40.0], null, [-5.0, 100.0]], "truth_en": [[0.0, 0.0], [90.0, 0.0], [0.0, 88.0]]},
+      "tolerance": 1e-09,
+      "expected": [50.0, null, 13.0]
+    }
+  ],
+  "rates": [
+    {
+      "name": "ten_frames_by_hand",
+      "why": "Usable: all but frames 4, 5 and 9. Misleading: 1, 3, 6, 7. Hazardous: 3, 6, 7. Frame 2 sits exactly on both limits, which counts as inside.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flights": [
+          {
+            "error_m": [20.0, 60.0, 100.0, 120.0, 150.0, 30.0, 140.0, 130.0, 40.0, 110.0],
+            "protection_m": [50.0, 50.0, 100.0, 80.0, 160.0, 160.0, 90.0, 90.0, 90.0, 150.0],
+            "t_s": [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0],
+            "distance_m": [0.0, 80.0, 160.0, 240.0, 320.0, 400.0, 480.0, 560.0, 640.0, 720.0]
+          }
+        ]
+      },
+      "tolerance": 1e-09,
+      "expected": {"mi_pct": 40.0, "hmi_pct": 30.0, "availability_pct": 70.0}
+    },
+    {
+      "name": "no_position_is_honest",
+      "why": "Frame 2 offers nothing: not available, but not misleading either.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flights": [
+          {
+            "error_m": [10.0, 150.0, null, 150.0, 10.0],
+            "protection_m": [50.0, 50.0, null, 50.0, 50.0],
+            "t_s": [0.0, 5.0, 10.0, 15.0, 20.0],
+            "distance_m": [0.0, 80.0, 160.0, 240.0, 320.0]
+          }
+        ]
+      },
+      "tolerance": 1e-09,
+      "expected": {"mi_pct": 40.0, "hmi_pct": 40.0, "availability_pct": 80.0}
+    },
+    {
+      "name": "two_flights_are_pooled",
+      "why": "Every frame counts once: 15 frames, not the average of two percentages.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flights": [
+          {
+            "error_m": [20.0, 60.0, 100.0, 120.0, 150.0, 30.0, 140.0, 130.0, 40.0, 110.0],
+            "protection_m": [50.0, 50.0, 100.0, 80.0, 160.0, 160.0, 90.0, 90.0, 90.0, 150.0],
+            "t_s": [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0],
+            "distance_m": [0.0, 80.0, 160.0, 240.0, 320.0, 400.0, 480.0, 560.0, 640.0, 720.0]
+          },
+          {
+            "error_m": [10.0, 10.0, 10.0, 10.0, 10.0],
+            "protection_m": [50.0, 50.0, 50.0, 50.0, 50.0],
+            "t_s": [0.0, 5.0, 10.0, 15.0, 20.0],
+            "distance_m": [0.0, 80.0, 160.0, 240.0, 320.0]
+          }
+        ]
+      },
+      "tolerance": 1e-09,
+      "expected": {"mi_pct": 26.666666667, "hmi_pct": 20.0, "availability_pct": 80.0}
+    },
+    {
+      "name": "no_frames",
+      "why": "0 of 0 frames is not a rate.",
+      "input": {"alert_limit_m": 100.0, "flights": [{"error_m": [], "protection_m": [], "t_s": [], "distance_m": []}]},
+      "refused": true
+    },
+    {
+      "name": "not_equally_long",
+      "why": "Somebody dropped a frame, probably a hard one.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flights": [{"error_m": [10.0], "protection_m": [50.0, 50.0], "t_s": [0.0, 5.0], "distance_m": [0.0, 80.0]}]
+      },
+      "refused": true
+    },
+    {
+      "name": "a_promise_that_cannot_be_judged",
+      "why": "Frame 1 claims 50 m, but has no position.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flights": [
+          {
+            "error_m": [10.0, null],
+            "protection_m": [50.0, 50.0],
+            "t_s": [0.0, 5.0],
+            "distance_m": [0.0, 80.0]
+          }
+        ]
+      },
+      "refused": true
+    },
+    {
+      "name": "time_runs_backwards",
+      "why": "The frames are out of order.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flights": [
+          {
+            "error_m": [10.0, 10.0],
+            "protection_m": [50.0, 50.0],
+            "t_s": [-0.0, -5.0],
+            "distance_m": [0.0, 80.0]
+          }
+        ]
+      },
+      "refused": true
+    }
+  ],
+  "events": [
+    {
+      "name": "ten_frames_by_hand",
+      "why": "Frame 3: the alarm comes one frame late. Frame 6: it never comes. Frame 9: it was already on, and the flight ends.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flight": {
+          "error_m": [20.0, 60.0, 100.0, 120.0, 150.0, 30.0, 140.0, 130.0, 40.0, 110.0],
+          "protection_m": [50.0, 50.0, 100.0, 80.0, 160.0, 160.0, 90.0, 90.0, 90.0, 150.0],
+          "t_s": [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0],
+          "distance_m": [0.0, 80.0, 160.0, 240.0, 320.0, 400.0, 480.0, 560.0, 640.0, 720.0]
+        }
+      },
+      "tolerance": 1e-09,
+      "expected": [
+        {"start": 3, "alerted": true, "alert_s": 5.0, "alert_m": 80.0, "cut_short": false},
+        {"start": 6, "alerted": false, "alert_s": 10.0, "alert_m": 160.0, "cut_short": false},
+        {"start": 9, "alerted": true, "alert_s": 0.0, "alert_m": 0.0, "cut_short": true}
+      ]
+    },
+    {
+      "name": "a_clean_flight",
+      "why": "No event at all.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flight": {
+          "error_m": [10.0, 10.0, 10.0, 10.0, 10.0],
+          "protection_m": [50.0, 50.0, 50.0, 50.0, 50.0],
+          "t_s": [0.0, 5.0, 10.0, 15.0, 20.0],
+          "distance_m": [0.0, 80.0, 160.0, 240.0, 320.0]
+        }
+      },
+      "tolerance": 1e-09,
+      "expected": []
+    },
+    {
+      "name": "a_gap_does_not_end_an_event",
+      "why": "Frame 2 has no position. That is an alarm, but the danger is not over.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flight": {
+          "error_m": [10.0, 150.0, null, 150.0, 10.0],
+          "protection_m": [50.0, 50.0, null, 50.0, 50.0],
+          "t_s": [0.0, 5.0, 10.0, 15.0, 20.0],
+          "distance_m": [0.0, 80.0, 160.0, 240.0, 320.0]
+        }
+      },
+      "tolerance": 1e-09,
+      "expected": [{"start": 1, "alerted": true, "alert_s": 5.0, "alert_m": 80.0, "cut_short": false}]
+    },
+    {
+      "name": "the_flight_ends_in_danger",
+      "why": "No alarm by the last frame, so the wait lasted at least that long.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flight": {
+          "error_m": [10.0, 150.0, 150.0],
+          "protection_m": [50.0, 50.0, 50.0],
+          "t_s": [0.0, 5.0, 10.0],
+          "distance_m": [0.0, 80.0, 160.0]
+        }
+      },
+      "tolerance": 1e-09,
+      "expected": [{"start": 1, "alerted": false, "alert_s": 5.0, "alert_m": 80.0, "cut_short": true}]
+    }
+  ],
+  "alerts": [
+    {
+      "name": "ten_frames_by_hand",
+      "why": "The median covers the two alerted events, 5 s and 0 s. The missed one has no time to alert, so it shows up in the count and in the longest silence.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flights": [
+          {
+            "error_m": [20.0, 60.0, 100.0, 120.0, 150.0, 30.0, 140.0, 130.0, 40.0, 110.0],
+            "protection_m": [50.0, 50.0, 100.0, 80.0, 160.0, 160.0, 90.0, 90.0, 90.0, 150.0],
+            "t_s": [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0],
+            "distance_m": [0.0, 80.0, 160.0, 240.0, 320.0, 400.0, 480.0, 560.0, 640.0, 720.0]
+          }
+        ]
+      },
+      "tolerance": 1e-09,
+      "expected": {
+        "error_events": 3,
+        "missed_events": 1,
+        "alert_median_s": 2.5,
+        "longest_silent_s": 10.0,
+        "longest_silent_m": 160.0
+      }
+    },
+    {
+      "name": "a_clean_flight",
+      "why": "Nothing to time.",
+      "input": {
+        "alert_limit_m": 100.0,
+        "flights": [
+          {
+            "error_m": [10.0, 10.0, 10.0, 10.0, 10.0],
+            "protection_m": [50.0, 50.0, 50.0, 50.0, 50.0],
+            "t_s": [0.0, 5.0, 10.0, 15.0, 20.0],
+            "distance_m": [0.0, 80.0, 160.0, 240.0, 320.0]
+          }
+        ]
+      },
+      "tolerance": 1e-09,
+      "expected": {
+        "error_events": 0,
+        "missed_events": 0,
+        "alert_median_s": null,
+        "longest_silent_s": null,
+        "longest_silent_m": null
+      }
+    }
+  ]
+}

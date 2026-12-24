@@ -1,0 +1,252 @@
+{
+  "notes": [
+    "A turn is sharp when the heading changes by more than 30 degrees.",
+    "null for a heading: it was not recorded.",
+    "cov is [east variance, east-north covariance, north variance] in square metres."
+  ],
+  "sharp_turn": [
+    {
+      "name": "same_heading",
+      "why": "Straight on.",
+      "input": {"before_deg": 90.0, "now_deg": 90.0},
+      "tolerance": 1e-06,
+      "expected": false
+    },
+    {
+      "name": "exactly_on_the_limit",
+      "why": "30 is not more than 30.",
+      "input": {"before_deg": 0.0, "now_deg": 30.0},
+      "tolerance": 1e-06,
+      "expected": false
+    },
+    {
+      "name": "just_over_the_limit",
+      "why": "30.5 is.",
+      "input": {"before_deg": 0.0, "now_deg": 30.5},
+      "tolerance": 1e-06,
+      "expected": true
+    },
+    {
+      "name": "across_north",
+      "why": "350 to 10 is 20 degrees, not 340.",
+      "input": {"before_deg": 350.0, "now_deg": 10.0},
+      "tolerance": 1e-06,
+      "expected": false
+    },
+    {
+      "name": "across_north_the_other_way",
+      "why": "Before wrapping it is -340.",
+      "input": {"before_deg": 10.0, "now_deg": 350.0},
+      "tolerance": 1e-06,
+      "expected": false
+    },
+    {
+      "name": "half_a_turn",
+      "why": "180 degrees, whichever way round.",
+      "input": {"before_deg": 90.0, "now_deg": 270.0},
+      "tolerance": 1e-06,
+      "expected": true
+    },
+    {
+      "name": "unknown_heading",
+      "why": "Without both headings no turn is claimed.",
+      "input": {"before_deg": 90.0, "now_deg": null},
+      "tolerance": 1e-06,
+      "expected": false
+    }
+  ],
+  "motion": [
+    {
+      "name": "steps_and_a_failure",
+      "why": "Nothing comes before frame 0. At frame 2 odometry fails: the last step is repeated, with a wide doubt.",
+      "input": {
+        "missing_sigma_m": 100.0,
+        "turn_sigma_m": 30.0,
+        "records": [
+          {
+            "flight": "invented",
+            "frame": 0,
+            "t": 0.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 1,
+            "t": 7.0,
+            "odom": {"de": 88.0, "dn": 3.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 2,
+            "t": 14.0,
+            "odom": {"de": 0.0, "dn": 0.0, "cov": [0.0, 0.0, 0.0], "ok": false},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 3,
+            "t": 21.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "step": [0.0, 0.0], "cov": [0.0, 0.0, 0.0], "turning": false},
+        {"frame": 1, "step": [88.0, 3.0], "cov": [4.0, 0.0, 4.0], "turning": false},
+        {"frame": 2, "step": [88.0, 3.0], "cov": [10000.0, 0.0, 10000.0], "turning": false},
+        {"frame": 3, "step": [90.0, 0.0], "cov": [4.0, 0.0, 4.0], "turning": false}
+      ]
+    },
+    {
+      "name": "failure_before_any_step",
+      "why": "There is no last step to repeat yet.",
+      "input": {
+        "missing_sigma_m": 100.0,
+        "turn_sigma_m": 30.0,
+        "records": [
+          {
+            "flight": "invented",
+            "frame": 0,
+            "t": 0.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 1,
+            "t": 7.0,
+            "odom": {"de": 0.0, "dn": 0.0, "cov": [0.0, 0.0, 0.0], "ok": false},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 2,
+            "t": 14.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "step": [0.0, 0.0], "cov": [0.0, 0.0, 0.0], "turning": false},
+        {"frame": 1, "step": [0.0, 0.0], "cov": [10000.0, 0.0, 10000.0], "turning": false},
+        {"frame": 2, "step": [90.0, 0.0], "cov": [4.0, 0.0, 4.0], "turning": false}
+      ]
+    },
+    {
+      "name": "a_turn",
+      "why": "The step across the turn gets extra doubt, the next one does not.",
+      "input": {
+        "missing_sigma_m": 100.0,
+        "turn_sigma_m": 30.0,
+        "records": [
+          {
+            "flight": "invented",
+            "frame": 0,
+            "t": 0.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 1,
+            "t": 7.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 2,
+            "t": 14.0,
+            "odom": {"de": 20.0, "dn": 60.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 0.0
+          },
+          {
+            "flight": "invented",
+            "frame": 3,
+            "t": 21.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 0.0
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "step": [0.0, 0.0], "cov": [0.0, 0.0, 0.0], "turning": false},
+        {"frame": 1, "step": [90.0, 0.0], "cov": [4.0, 0.0, 4.0], "turning": false},
+        {"frame": 2, "step": [20.0, 60.0], "cov": [904.0, 0.0, 904.0], "turning": true},
+        {"frame": 3, "step": [90.0, 0.0], "cov": [4.0, 0.0, 4.0], "turning": false}
+      ]
+    },
+    {
+      "name": "a_turn_while_odometry_fails",
+      "why": "Both doubts are added.",
+      "input": {
+        "missing_sigma_m": 100.0,
+        "turn_sigma_m": 30.0,
+        "records": [
+          {
+            "flight": "invented",
+            "frame": 0,
+            "t": 0.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 1,
+            "t": 7.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 2,
+            "t": 14.0,
+            "odom": {"de": 0.0, "dn": 0.0, "cov": [0.0, 0.0, 0.0], "ok": false},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 0.0
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "step": [0.0, 0.0], "cov": [0.0, 0.0, 0.0], "turning": false},
+        {"frame": 1, "step": [90.0, 0.0], "cov": [4.0, 0.0, 4.0], "turning": false},
+        {"frame": 2, "step": [90.0, 0.0], "cov": [10900.0, 0.0, 10900.0], "turning": true}
+      ]
+    }
+  ]
+}

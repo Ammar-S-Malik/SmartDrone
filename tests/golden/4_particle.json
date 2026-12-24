@@ -1,0 +1,2863 @@
+{
+  "notes": [
+    "record has the shape of one line of a records file.",
+    "A turn is sharp above 30 degrees and adds 30 m per axis to the doubt about that step, as in 3_motion.json.",
+    "null for a position and its radius: there has been no fix to start from yet.",
+    "All draws except inject_pick and resample_offset come from a Gaussian with mean 0 and standard deviation 1. A draw d becomes mean + sigma * d. The filter works in radians, so sigmas given in degrees are converted first.",
+    "A pair (a, b) becomes a point with covariance [ee, en, nn] like this: east = l1 * a, north = l2 * a + l3 * b, with l1 = sqrt(ee), l2 = en / l1 and l3 = sqrt(nn - l2 * l2). Then the mean is added.",
+    "Draws are listed in the order they are used. inject_pick holds the indices of the particles that are moved to the fix. resample_offset is always given, but only a frame that resamples uses it.",
+    "A frame without draws needs none, because the filter has not started.",
+    "particles_after is the filter's inside after the last frame, to help find a mistake."
+  ],
+  "gaussian_density": [
+    {
+      "name": "at_the_middle",
+      "why": "1 / sqrt(2 pi).",
+      "input": {"x": 0.0, "mean": 0.0, "sigma": 1.0},
+      "tolerance": 1e-06,
+      "expected": 0.39894228
+    },
+    {
+      "name": "two_sigmas_out",
+      "why": "e^-2 of it.",
+      "input": {"x": 13.0, "mean": 10.0, "sigma": 1.5},
+      "tolerance": 1e-06,
+      "expected": 0.035993978
+    }
+  ],
+  "weighted_median": [
+    {
+      "name": "one_heavy_value",
+      "why": "The value that carries the middle of the weight, not the middle value.",
+      "input": {"values": [5.0, 1.0, 9.0], "weights": [0.1, 0.8, 0.1]},
+      "tolerance": 1e-06,
+      "expected": 1.0
+    },
+    {
+      "name": "weights_need_not_sum_to_one",
+      "why": "Half of the total weight, whatever that is.",
+      "input": {"values": [4.0, 2.0, 3.0, 1.0, 5.0], "weights": [2.0, 2.0, 2.0, 2.0, 2.0]},
+      "tolerance": 1e-06,
+      "expected": 3.0
+    }
+  ],
+  "particles": [
+    {
+      "name": "the_first_fix_starts_it",
+      "why": "Frame 0 has no fix, so there is no answer. Frame 1 has one, without a rotation.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 7,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.3
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {}
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 1,
+              "t": 7.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 92.0, "n": -4.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.346, 0.822],
+                [0.33, -1.303],
+                [0.905, 0.446],
+                [-0.537, 0.581],
+                [0.365, 0.294],
+                [0.028, 0.547],
+                [-0.736, -0.163]
+              ],
+              "start_bias": [-0.482, 0.599, 0.04, -0.292, -0.782, -0.257, 0.008],
+              "start_scale": [-0.276, 1.294, 1.007, -2.711, -1.889, -0.175, -0.422],
+              "resample_offset": 0.161
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [
+          {"frame": 0, "position": null, "radius_m": null, "resampled": false},
+          {"frame": 1, "position": [96.95, 2.69], "radius_m": 26.235, "resampled": false}
+        ],
+        "particles_after": [
+          {
+            "east": 97.19,
+            "north": 8.33,
+            "heading_bias_rad": -0.042062435,
+            "scale": 0.99172,
+            "weight": 0.142857143
+          },
+          {
+            "east": 96.95,
+            "north": -23.545,
+            "heading_bias_rad": 0.052272611,
+            "scale": 1.03882,
+            "weight": 0.142857143
+          },
+          {
+            "east": 105.575,
+            "north": 2.69,
+            "heading_bias_rad": 0.003490659,
+            "scale": 1.03021,
+            "weight": 0.142857143
+          },
+          {
+            "east": 83.945,
+            "north": 4.715,
+            "heading_bias_rad": -0.025481807,
+            "scale": 0.91867,
+            "weight": 0.142857143
+          },
+          {
+            "east": 97.475,
+            "north": 0.41,
+            "heading_bias_rad": -0.068242374,
+            "scale": 0.94333,
+            "weight": 0.142857143
+          },
+          {
+            "east": 92.42,
+            "north": 4.205,
+            "heading_bias_rad": -0.022427481,
+            "scale": 0.99475,
+            "weight": 0.142857143
+          },
+          {
+            "east": 80.96,
+            "north": -6.445,
+            "heading_bias_rad": 0.000698132,
+            "scale": 0.98734,
+            "weight": 0.142857143
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_rotation_sets_the_first_bias",
+      "why": "The heading biases start around 3 degrees instead of 0.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 7,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.3
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 2.0, "n": 5.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 3.0}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.346, 0.822],
+                [0.33, -1.303],
+                [0.905, 0.446],
+                [-0.537, 0.581],
+                [0.365, 0.294],
+                [0.028, 0.547],
+                [-0.736, -0.163]
+              ],
+              "start_bias": [-0.482, 0.599, 0.04, -0.292, -0.782, -0.257, 0.008],
+              "start_scale": [-0.276, 1.294, 1.007, -2.711, -1.889, -0.175, -0.422],
+              "resample_offset": 0.161
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [{"frame": 0, "position": [6.95, 11.69], "radius_m": 26.235, "resampled": false}],
+        "particles_after": [
+          {
+            "east": 7.19,
+            "north": 17.33,
+            "heading_bias_rad": 0.043947391,
+            "scale": 0.99172,
+            "weight": 0.142857143
+          },
+          {
+            "east": 6.95,
+            "north": -14.545,
+            "heading_bias_rad": 0.0628144,
+            "scale": 1.03882,
+            "weight": 0.142857143
+          },
+          {
+            "east": 15.575,
+            "north": 11.69,
+            "heading_bias_rad": 0.053058009,
+            "scale": 1.03021,
+            "weight": 0.142857143
+          },
+          {
+            "east": -6.055,
+            "north": 13.715,
+            "heading_bias_rad": 0.047263516,
+            "scale": 0.91867,
+            "weight": 0.142857143
+          },
+          {
+            "east": 7.475,
+            "north": 9.41,
+            "heading_bias_rad": 0.038711403,
+            "scale": 0.94333,
+            "weight": 0.142857143
+          },
+          {
+            "east": 2.42,
+            "north": 13.205,
+            "heading_bias_rad": 0.047874381,
+            "scale": 0.99475,
+            "weight": 0.142857143
+          },
+          {
+            "east": -9.04,
+            "north": 2.555,
+            "heading_bias_rad": 0.052499504,
+            "scale": 0.98734,
+            "weight": 0.142857143
+          }
+        ]
+      }
+    },
+    {
+      "name": "no_fix_for_three_frames",
+      "why": "Predict only: the particles fan out. Nothing is weighted, so nothing resamples.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 7,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.3
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.346, 0.822],
+                [0.33, -1.303],
+                [0.905, 0.446],
+                [-0.537, 0.581],
+                [0.365, 0.294],
+                [0.028, 0.547],
+                [-0.736, -0.163]
+              ],
+              "start_bias": [-0.482, 0.599, 0.04, -0.292, -0.782, -0.257, 0.008],
+              "start_scale": [-0.276, 1.294, 1.007, -2.711, -1.889, -0.175, -0.422],
+              "resample_offset": 0.161
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 1,
+              "t": 7.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [0.217, 2.118, -1.112, -0.378, 2.043, 0.647, 0.663],
+              "scale_walk": [-0.514, -1.648, 0.167, 0.109, -1.227, -0.683, -0.072],
+              "step_noise": [
+                [-0.945, -0.098],
+                [0.095, 0.036],
+                [-0.506, 0.594],
+                [0.891, 0.321],
+                [-0.818, 0.732],
+                [-0.501, 0.879],
+                [-1.072, 0.914]
+              ],
+              "resample_offset": 0.877
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 2,
+              "t": 14.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [-1.249, -0.314, 0.054, 0.273, -0.982, -1.107, 0.2],
+              "scale_walk": [-0.467, 0.236, 0.76, -1.649, 0.254, 1.225, -0.298],
+              "step_noise": [
+                [-0.811, 0.752],
+                [0.253, 0.896],
+                [-0.345, -1.482],
+                [-0.11, -0.446],
+                [0.775, 0.194],
+                [-1.631, -1.195],
+                [0.884, 0.68]
+              ],
+              "resample_offset": 0.165
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 3,
+              "t": 21.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [-0.001, 0.446, 0.468, 0.876, 0.256, -0.095, -0.259],
+              "scale_walk": [1.056, -2.251, -0.139, 0.033, -1.425, 0.333, -0.651],
+              "step_noise": [
+                [0.862, -0.126],
+                [0.669, 1.219],
+                [0.383, -0.876],
+                [-1.514, 1.753],
+                [-0.111, -0.689],
+                [0.144, -0.191],
+                [0.852, 0.034]
+              ],
+              "resample_offset": 0.376
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [
+          {"frame": 0, "position": [4.95, 6.69], "radius_m": 26.235, "resampled": false},
+          {"frame": 1, "position": [88.452772162, 11.356936019], "radius_m": 38.02850119, "resampled": false},
+          {
+            "frame": 2,
+            "position": [174.647841603, 11.239020088],
+            "radius_m": 43.547258059,
+            "resampled": false
+          },
+          {
+            "frame": 3,
+            "position": [263.373053454, 12.968583524],
+            "radius_m": 50.066833839,
+            "resampled": false
+          }
+        ],
+        "particles_after": [
+          {
+            "east": 270.022301069,
+            "north": 25.939907928,
+            "heading_bias_rad": -0.04747121,
+            "scale": 0.991795,
+            "weight": 0.142857143
+          },
+          {
+            "east": 287.146699417,
+            "north": -31.0938904,
+            "heading_bias_rad": 0.064053584,
+            "scale": 1.035157,
+            "weight": 0.142857143
+          },
+          {
+            "east": 290.576921714,
+            "north": 2.06979277,
+            "heading_bias_rad": 0.000401426,
+            "scale": 1.030998,
+            "weight": 0.142857143
+          },
+          {
+            "east": 237.570121257,
+            "north": 19.508619885,
+            "heading_bias_rad": -0.021444861,
+            "scale": 0.917163,
+            "weight": 0.142857143
+          },
+          {
+            "east": 258.858466393,
+            "north": 20.461808734,
+            "heading_bias_rad": -0.061346578,
+            "scale": 0.940932,
+            "weight": 0.142857143
+          },
+          {
+            "east": 263.373053454,
+            "north": 12.968583524,
+            "heading_bias_rad": -0.025333454,
+            "scale": 0.995625,
+            "weight": 0.142857143
+          },
+          {
+            "east": 257.285562978,
+            "north": 0.983098156,
+            "heading_bias_rad": 0.003860668,
+            "scale": 0.986319,
+            "weight": 0.142857143
+          }
+        ]
+      }
+    },
+    {
+      "name": "odometry_fails",
+      "why": "The last step is repeated, with 100 m of doubt per axis.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 7,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.3
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.346, 0.822],
+                [0.33, -1.303],
+                [0.905, 0.446],
+                [-0.537, 0.581],
+                [0.365, 0.294],
+                [0.028, 0.547],
+                [-0.736, -0.163]
+              ],
+              "start_bias": [-0.482, 0.599, 0.04, -0.292, -0.782, -0.257, 0.008],
+              "start_scale": [-0.276, 1.294, 1.007, -2.711, -1.889, -0.175, -0.422],
+              "resample_offset": 0.161
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 1,
+              "t": 7.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [0.217, 2.118, -1.112, -0.378, 2.043, 0.647, 0.663],
+              "scale_walk": [-0.514, -1.648, 0.167, 0.109, -1.227, -0.683, -0.072],
+              "step_noise": [
+                [-0.945, -0.098],
+                [0.095, 0.036],
+                [-0.506, 0.594],
+                [0.891, 0.321],
+                [-0.818, 0.732],
+                [-0.501, 0.879],
+                [-1.072, 0.914]
+              ],
+              "resample_offset": 0.877
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 2,
+              "t": 14.0,
+              "odom": {"de": 0.0, "dn": 0.0, "cov": [0.0, 0.0, 0.0], "ok": false},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [-1.249, -0.314, 0.054, 0.273, -0.982, -1.107, 0.2],
+              "scale_walk": [-0.467, 0.236, 0.76, -1.649, 0.254, 1.225, -0.298],
+              "step_noise": [
+                [-0.811, 0.752],
+                [0.253, 0.896],
+                [-0.345, -1.482],
+                [-0.11, -0.446],
+                [0.775, 0.194],
+                [-1.631, -1.195],
+                [0.884, 0.68]
+              ],
+              "resample_offset": 0.165
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [
+          {"frame": 0, "position": [4.95, 6.69], "radius_m": 26.235, "resampled": false},
+          {"frame": 1, "position": [88.452772162, 11.356936019], "radius_m": 38.02850119, "resampled": false},
+          {
+            "frame": 2,
+            "position": [163.172729649, 36.073951441],
+            "radius_m": 204.619380977,
+            "resampled": false
+          }
+        ],
+        "particles_after": [
+          {
+            "east": 99.600840179,
+            "north": 95.148588542,
+            "heading_bias_rad": -0.047465974,
+            "scale": 0.990739,
+            "weight": 0.142857143
+          },
+          {
+            "east": 216.87087353,
+            "north": 58.505321025,
+            "heading_bias_rad": 0.061718333,
+            "scale": 1.037408,
+            "weight": 0.142857143
+          },
+          {
+            "east": 163.172729649,
+            "north": -139.453164887,
+            "heading_bias_rad": -0.002049017,
+            "scale": 1.031137,
+            "weight": 0.142857143
+          },
+          {
+            "east": 148.635596806,
+            "north": -30.567076735,
+            "heading_bias_rad": -0.026031586,
+            "scale": 0.91713,
+            "weight": 0.142857143
+          },
+          {
+            "east": 249.971309031,
+            "north": 36.073951441,
+            "heading_bias_rad": -0.062686991,
+            "scale": 0.942357,
+            "weight": 0.142857143
+          },
+          {
+            "east": 14.868810236,
+            "north": -104.904907109,
+            "heading_bias_rad": -0.024836035,
+            "scale": 0.995292,
+            "weight": 0.142857143
+          },
+          {
+            "east": 252.02504326,
+            "north": 67.319905523,
+            "heading_bias_rad": 0.005216789,
+            "scale": 0.98697,
+            "weight": 0.142857143
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_turn",
+      "why": "What was learned about the heading bias no longer holds, so it spreads out again.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 7,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.3
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.346, 0.822],
+                [0.33, -1.303],
+                [0.905, 0.446],
+                [-0.537, 0.581],
+                [0.365, 0.294],
+                [0.028, 0.547],
+                [-0.736, -0.163]
+              ],
+              "start_bias": [-0.482, 0.599, 0.04, -0.292, -0.782, -0.257, 0.008],
+              "start_scale": [-0.276, 1.294, 1.007, -2.711, -1.889, -0.175, -0.422],
+              "resample_offset": 0.161
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 1,
+              "t": 7.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [0.217, 2.118, -1.112, -0.378, 2.043, 0.647, 0.663],
+              "scale_walk": [-0.514, -1.648, 0.167, 0.109, -1.227, -0.683, -0.072],
+              "step_noise": [
+                [-0.945, -0.098],
+                [0.095, 0.036],
+                [-0.506, 0.594],
+                [0.891, 0.321],
+                [-0.818, 0.732],
+                [-0.501, 0.879],
+                [-1.072, 0.914]
+              ],
+              "resample_offset": 0.877
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 2,
+              "t": 14.0,
+              "odom": {"de": 0.0, "dn": -90.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 180.0
+            },
+            "draws": {
+              "heading_walk": [-1.249, -0.314, 0.054, 0.273, -0.982, -1.107, 0.2],
+              "turn_bias": [-0.467, 0.236, 0.76, -1.649, 0.254, 1.225, -0.298],
+              "scale_walk": [-0.811, 0.752, 0.253, 0.896, -0.345, -1.482, -0.11],
+              "step_noise": [
+                [-0.446, 0.775],
+                [0.194, -1.631],
+                [-1.195, 0.884],
+                [0.68, -0.64],
+                [-0.001, 0.446],
+                [0.468, 0.876],
+                [0.256, -0.095]
+              ],
+              "resample_offset": 0.262
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [
+          {"frame": 0, "position": [4.95, 6.69], "radius_m": 26.235, "resampled": false},
+          {"frame": 1, "position": [88.452772162, 11.356936019], "radius_m": 38.02850119, "resampled": false},
+          {
+            "frame": 2,
+            "position": [91.213708569, -59.892372897],
+            "radius_m": 107.837036949,
+            "resampled": false
+          }
+        ],
+        "particles_after": [
+          {
+            "east": 86.064931503,
+            "north": -49.733050267,
+            "heading_bias_rad": -0.088219412,
+            "scale": 0.990395,
+            "weight": 0.142857143
+          },
+          {
+            "east": 96.542213233,
+            "north": -167.597681847,
+            "heading_bias_rad": 0.082313218,
+            "scale": 1.037924,
+            "weight": 0.142857143
+          },
+          {
+            "east": 62.910819583,
+            "north": -57.341248501,
+            "heading_bias_rad": 0.064273495,
+            "scale": 1.03063,
+            "weight": 0.142857143
+          },
+          {
+            "east": 111.612492354,
+            "north": -88.97026548,
+            "heading_bias_rad": -0.169933983,
+            "scale": 0.919675,
+            "weight": 0.142857143
+          },
+          {
+            "east": 91.213708569,
+            "north": -59.892372897,
+            "heading_bias_rad": -0.040521309,
+            "scale": 0.941758,
+            "weight": 0.142857143
+          },
+          {
+            "east": 95.232142188,
+            "north": -50.24096214,
+            "heading_bias_rad": 0.082065381,
+            "scale": 0.992585,
+            "weight": 0.142857143
+          },
+          {
+            "east": 84.342146962,
+            "north": -91.917963508,
+            "heading_bias_rad": -0.020788617,
+            "scale": 0.987158,
+            "weight": 0.142857143
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_good_fix",
+      "why": "Weights change, and two particles are moved to the fix.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 7,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.3
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.346, 0.822],
+                [0.33, -1.303],
+                [0.905, 0.446],
+                [-0.537, 0.581],
+                [0.365, 0.294],
+                [0.028, 0.547],
+                [-0.736, -0.163]
+              ],
+              "start_bias": [-0.482, 0.599, 0.04, -0.292, -0.782, -0.257, 0.008],
+              "start_scale": [-0.276, 1.294, 1.007, -2.711, -1.889, -0.175, -0.422],
+              "resample_offset": 0.161
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 1,
+              "t": 7.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 95.0, "n": 6.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [0.217, 2.118, -1.112, -0.378, 2.043, 0.647, 0.663],
+              "scale_walk": [-0.514, -1.648, 0.167, 0.109, -1.227, -0.683, -0.072],
+              "step_noise": [
+                [-0.945, -0.098],
+                [0.095, 0.036],
+                [-0.506, 0.594],
+                [0.891, 0.321],
+                [-0.818, 0.732],
+                [-0.501, 0.879],
+                [-1.072, 0.914]
+              ],
+              "inject_pick": [6, 5],
+              "inject_position": [[-0.314, 0.054], [0.273, -0.982]],
+              "resample_offset": 0.836
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [
+          {"frame": 0, "position": [4.95, 6.69], "radius_m": 26.235, "resampled": false},
+          {"frame": 1, "position": [91.650976607, 11.356936019], "radius_m": 37.321801675, "resampled": false}
+        ],
+        "particles_after": [
+          {
+            "east": 91.650976607,
+            "north": 15.702763861,
+            "heading_bias_rad": -0.040926226,
+            "scale": 0.991206,
+            "weight": 0.265019474
+          },
+          {
+            "east": 98.37686164,
+            "north": -25.353816504,
+            "heading_bias_rad": 0.063362433,
+            "scale": 1.037172,
+            "weight": 0.036746758
+          },
+          {
+            "east": 104.877493773,
+            "north": 8.586318774,
+            "heading_bias_rad": -0.00233176,
+            "scale": 1.030377,
+            "weight": 0.265671428
+          },
+          {
+            "east": 77.124061928,
+            "north": 11.893393694,
+            "heading_bias_rad": -0.02746101,
+            "scale": 0.918779,
+            "weight": 0.152421299
+          },
+          {
+            "east": 87.810267385,
+            "north": 11.356936019,
+            "heading_bias_rad": -0.057545251,
+            "scale": 0.942103,
+            "weight": 0.280141026
+          },
+          {
+            "east": 99.095,
+            "north": -8.73,
+            "heading_bias_rad": -0.019039797,
+            "scale": 0.994067,
+            "weight": 7e-09
+          },
+          {"east": 90.29, "north": 6.81, "heading_bias_rad": 0.004169592, "scale": 0.987268, "weight": 7e-09}
+        ]
+      }
+    },
+    {
+      "name": "a_good_fix_with_rotation",
+      "why": "The rotation weighs the heading biases as well.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 7,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.3
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.346, 0.822],
+                [0.33, -1.303],
+                [0.905, 0.446],
+                [-0.537, 0.581],
+                [0.365, 0.294],
+                [0.028, 0.547],
+                [-0.736, -0.163]
+              ],
+              "start_bias": [-0.482, 0.599, 0.04, -0.292, -0.782, -0.257, 0.008],
+              "start_scale": [-0.276, 1.294, 1.007, -2.711, -1.889, -0.175, -0.422],
+              "resample_offset": 0.161
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 1,
+              "t": 7.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 95.0, "n": 6.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 1.5}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [0.217, 2.118, -1.112, -0.378, 2.043, 0.647, 0.663],
+              "scale_walk": [-0.514, -1.648, 0.167, 0.109, -1.227, -0.683, -0.072],
+              "step_noise": [
+                [-0.945, -0.098],
+                [0.095, 0.036],
+                [-0.506, 0.594],
+                [0.891, 0.321],
+                [-0.818, 0.732],
+                [-0.501, 0.879],
+                [-1.072, 0.914]
+              ],
+              "inject_pick": [6, 5],
+              "inject_position": [[-0.314, 0.054], [0.273, -0.982]],
+              "inject_bias": [-1.107, 0.2],
+              "resample_offset": 0.215
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [
+          {"frame": 0, "position": [4.95, 6.69], "radius_m": 26.235, "resampled": false},
+          {"frame": 1, "position": [104.877493773, 8.586318774], "radius_m": 34.557068753, "resampled": true}
+        ],
+        "particles_after": [
+          {
+            "east": 98.37686164,
+            "north": -25.353816504,
+            "heading_bias_rad": 0.063362433,
+            "scale": 1.037172,
+            "weight": 0.142857143
+          },
+          {
+            "east": 104.877493773,
+            "north": 8.586318774,
+            "heading_bias_rad": -0.00233176,
+            "scale": 1.030377,
+            "weight": 0.142857143
+          },
+          {
+            "east": 104.877493773,
+            "north": 8.586318774,
+            "heading_bias_rad": -0.00233176,
+            "scale": 1.030377,
+            "weight": 0.142857143
+          },
+          {
+            "east": 104.877493773,
+            "north": 8.586318774,
+            "heading_bias_rad": -0.00233176,
+            "scale": 1.030377,
+            "weight": 0.142857143
+          },
+          {
+            "east": 104.877493773,
+            "north": 8.586318774,
+            "heading_bias_rad": -0.00233176,
+            "scale": 1.030377,
+            "weight": 0.142857143
+          },
+          {
+            "east": 104.877493773,
+            "north": 8.586318774,
+            "heading_bias_rad": -0.00233176,
+            "scale": 1.030377,
+            "weight": 0.142857143
+          },
+          {
+            "east": 104.877493773,
+            "north": 8.586318774,
+            "heading_bias_rad": -0.00233176,
+            "scale": 1.030377,
+            "weight": 0.142857143
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_fix_with_a_slanted_doubt",
+      "why": "East and north errors that go together, so the cross term matters.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 7,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.3
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.346, 0.822],
+                [0.33, -1.303],
+                [0.905, 0.446],
+                [-0.537, 0.581],
+                [0.365, 0.294],
+                [0.028, 0.547],
+                [-0.736, -0.163]
+              ],
+              "start_bias": [-0.482, 0.599, 0.04, -0.292, -0.782, -0.257, 0.008],
+              "start_scale": [-0.276, 1.294, 1.007, -2.711, -1.889, -0.175, -0.422],
+              "resample_offset": 0.161
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 1,
+              "t": 7.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 95.0, "n": 6.0, "cov": [400.0, 150.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [0.217, 2.118, -1.112, -0.378, 2.043, 0.647, 0.663],
+              "scale_walk": [-0.514, -1.648, 0.167, 0.109, -1.227, -0.683, -0.072],
+              "step_noise": [
+                [-0.945, -0.098],
+                [0.095, 0.036],
+                [-0.506, 0.594],
+                [0.891, 0.321],
+                [-0.818, 0.732],
+                [-0.501, 0.879],
+                [-1.072, 0.914]
+              ],
+              "inject_pick": [6, 5],
+              "inject_position": [[-0.314, 0.054], [0.273, -0.982]],
+              "resample_offset": 0.836
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [
+          {"frame": 0, "position": [4.95, 6.69], "radius_m": 26.235, "resampled": false},
+          {"frame": 1, "position": [91.650976607, 11.356936019], "radius_m": 37.321801675, "resampled": false}
+        ],
+        "particles_after": [
+          {
+            "east": 91.650976607,
+            "north": 15.702763861,
+            "heading_bias_rad": -0.040926226,
+            "scale": 0.991206,
+            "weight": 0.246064653
+          },
+          {
+            "east": 98.37686164,
+            "north": -25.353816504,
+            "heading_bias_rad": 0.063362433,
+            "scale": 1.037172,
+            "weight": 0.015006712
+          },
+          {
+            "east": 104.877493773,
+            "north": 8.586318774,
+            "heading_bias_rad": -0.00233176,
+            "scale": 1.030377,
+            "weight": 0.314122406
+          },
+          {
+            "east": 77.124061928,
+            "north": 11.893393694,
+            "heading_bias_rad": -0.02746101,
+            "scale": 0.918779,
+            "weight": 0.149283103
+          },
+          {
+            "east": 87.810267385,
+            "north": 11.356936019,
+            "heading_bias_rad": -0.057545251,
+            "scale": 0.942103,
+            "weight": 0.275523109
+          },
+          {
+            "east": 100.46,
+            "north": -4.709054198,
+            "heading_bias_rad": -0.019039797,
+            "scale": 0.994067,
+            "weight": 9e-09
+          },
+          {
+            "east": 88.72,
+            "north": 4.346480577,
+            "heading_bias_rad": 0.004169592,
+            "scale": 0.987268,
+            "weight": 9e-09
+          }
+        ]
+      }
+    },
+    {
+      "name": "one_false_fix_far_away",
+      "why": "2 km off. The chance of a false fix explains it, so it changes little.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 7,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.3
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.346, 0.822],
+                [0.33, -1.303],
+                [0.905, 0.446],
+                [-0.537, 0.581],
+                [0.365, 0.294],
+                [0.028, 0.547],
+                [-0.736, -0.163]
+              ],
+              "start_bias": [-0.482, 0.599, 0.04, -0.292, -0.782, -0.257, 0.008],
+              "start_scale": [-0.276, 1.294, 1.007, -2.711, -1.889, -0.175, -0.422],
+              "resample_offset": 0.161
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 1,
+              "t": 7.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 92.0, "n": 3.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [0.217, 2.118, -1.112, -0.378, 2.043, 0.647, 0.663],
+              "scale_walk": [-0.514, -1.648, 0.167, 0.109, -1.227, -0.683, -0.072],
+              "step_noise": [
+                [-0.945, -0.098],
+                [0.095, 0.036],
+                [-0.506, 0.594],
+                [0.891, 0.321],
+                [-0.818, 0.732],
+                [-0.501, 0.879],
+                [-1.072, 0.914]
+              ],
+              "inject_pick": [6, 5],
+              "inject_position": [[-0.314, 0.054], [0.273, -0.982]],
+              "resample_offset": 0.836
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 2,
+              "t": 14.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 180.0, "n": 2000.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [0.2, -0.467, 0.236, 0.76, -1.649, 0.254, 1.225],
+              "scale_walk": [-0.298, -0.811, 0.752, 0.253, 0.896, -0.345, -1.482],
+              "step_noise": [
+                [-0.11, -0.446],
+                [0.775, 0.194],
+                [-1.631, -1.195],
+                [0.884, 0.68],
+                [-0.64, -0.001],
+                [0.446, 0.468],
+                [0.876, 0.256]
+              ],
+              "inject_pick": [3, 2],
+              "inject_position": [[-0.259, 1.056], [-2.251, -0.139]],
+              "resample_offset": 0.38
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [
+          {"frame": 0, "position": [4.95, 6.69], "radius_m": 26.235, "resampled": false},
+          {"frame": 1, "position": [91.650976607, 11.356936019], "radius_m": 37.321801675, "resampled": false},
+          {"frame": 2, "position": [180.450664532, 16.966647874], "radius_m": 49.256708867, "resampled": true}
+        ],
+        "particles_after": [
+          {
+            "east": 180.450664532,
+            "north": 17.996823088,
+            "heading_bias_rad": -0.039879028,
+            "scale": 0.990908,
+            "weight": 0.142857143
+          },
+          {
+            "east": 180.450664532,
+            "north": 17.996823088,
+            "heading_bias_rad": -0.039879028,
+            "scale": 0.990908,
+            "weight": 0.142857143
+          },
+          {
+            "east": 180.450664532,
+            "north": 17.996823088,
+            "heading_bias_rad": -0.039879028,
+            "scale": 0.990908,
+            "weight": 0.142857143
+          },
+          {
+            "east": 193.668373334,
+            "north": -30.483489559,
+            "heading_bias_rad": 0.060917227,
+            "scale": 1.036361,
+            "weight": 0.142857143
+          },
+          {
+            "east": 170.684198954,
+            "north": 16.966647874,
+            "heading_bias_rad": -0.066179395,
+            "scale": 0.942999,
+            "weight": 0.142857143
+          },
+          {
+            "east": 170.684198954,
+            "north": 16.966647874,
+            "heading_bias_rad": -0.066179395,
+            "scale": 0.942999,
+            "weight": 0.142857143
+          },
+          {
+            "east": 170.684198954,
+            "north": 16.966647874,
+            "heading_bias_rad": -0.066179395,
+            "scale": 0.942999,
+            "weight": 0.142857143
+          }
+        ]
+      }
+    },
+    {
+      "name": "a_flight_with_everything",
+      "why": "No fix at first, a gap, failed odometry, one false fix, three that agree, a turn.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 31,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.1
+        },
+        "frames": [
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 0,
+              "t": 0.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {}
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 1,
+              "t": 7.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 80.4, "n": -15.9, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "start_position": [
+                [0.189, -0.523],
+                [-0.413, -2.441],
+                [1.8, 1.144],
+                [-0.325, 0.774],
+                [0.281, -0.554],
+                [0.978, -0.311],
+                [-0.329, -0.792],
+                [0.455, -0.099],
+                [0.545, -0.607],
+                [0.127, -0.892],
+                [0.841, 0.188],
+                [0.331, 0.411],
+                [-1.011, 0.783],
+                [2.057, -1.638],
+                [-1.729, -1.505],
+                [0.841, 0.129],
+                [1.078, 0.722],
+                [0.211, 0.284],
+                [-0.17, 0.868],
+                [-1.13, -0.422],
+                [0.243, 1.801],
+                [-0.764, -1.079],
+                [-0.563, 0.969],
+                [-0.235, 1.324],
+                [-1.873, 1.129],
+                [1.035, -1.419],
+                [0.154, 1.216],
+                [0.088, 1.0],
+                [2.375, 0.274],
+                [-0.28, -0.771],
+                [0.648, -0.197]
+              ],
+              "start_bias": [
+                -0.179, -0.105, 0.65, -1.066, -1.53, -2.434, 1.199, 0.074, 1.51, -0.009, -0.742, 0.478,
+                -0.077, -1.254, -0.885, 1.767, 0.354, 0.416, -0.277, -0.69, 0.892, -0.105, -0.759, -0.134,
+                -0.906, 0.19, 1.129, -0.836, 1.429, -0.668, 0.153
+              ],
+              "start_scale": [
+                -0.836, -0.222, 0.047, -0.435, -0.703, -0.678, -0.821, -1.57, -0.263, 0.401, 0.908, 0.647,
+                2.457, 0.319, -0.456, 1.872, -1.047, 0.968, -0.955, 0.354, -1.968, 0.899, -0.158, -0.968,
+                1.678, 0.765, 0.046, -0.745, -0.043, -0.164, 0.725
+              ],
+              "resample_offset": 0.824
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 2,
+              "t": 14.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 177.0, "n": 5.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                -0.668, -0.549, -0.532, -1.349, -0.592, -0.092, 0.691, 1.32, -0.808, 0.551, -0.444, 2.075,
+                -0.049, 0.502, -0.936, -0.811, 0.202, -0.384, 0.353, -1.562, 0.662, -0.899, 1.722, -0.288,
+                1.097, -1.395, 0.429, -0.888, -0.487, 0.025, -0.317
+              ],
+              "scale_walk": [
+                0.264, 0.748, 0.653, -0.087, -1.363, -0.805, -0.196, -2.122, 0.752, -0.24, -0.251, 0.948,
+                0.668, 0.221, -1.001, 0.31, 0.346, -0.885, 1.043, 0.508, -1.97, 0.122, -1.265, 1.136, 0.807,
+                -1.104, -0.885, 0.102, -0.239, 1.525, 0.741
+              ],
+              "step_noise": [
+                [-0.282, 0.577],
+                [-2.032, 0.31],
+                [0.866, -0.179],
+                [-0.71, 0.566],
+                [1.959, 0.205],
+                [-1.121, 1.446],
+                [-1.879, 0.503],
+                [-0.582, 0.931],
+                [-0.849, 1.324],
+                [0.3, -1.727],
+                [-1.974, -0.316],
+                [1.294, 0.127],
+                [0.067, -0.236],
+                [0.738, 0.377],
+                [0.28, -0.985],
+                [1.188, 1.363],
+                [-1.301, 2.301],
+                [0.723, -0.488],
+                [-1.904, 0.657],
+                [0.558, -0.596],
+                [-1.791, 1.124],
+                [-0.588, -0.472],
+                [2.846, 2.128],
+                [0.954, -0.455],
+                [0.649, -2.281],
+                [0.107, -0.76],
+                [-1.286, -1.583],
+                [0.525, 0.089],
+                [0.16, 0.842],
+                [-0.846, -1.236],
+                [-1.776, -0.335]
+              ],
+              "inject_pick": [12, 8, 15],
+              "inject_position": [[-1.181, -0.469], [-0.766, -1.248], [1.859, 0.852]],
+              "inject_bias": [-0.762, -0.766, -0.057],
+              "resample_offset": 0.364
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 3,
+              "t": 21.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 283.6, "n": 1.3, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                0.436, -1.294, -0.37, -1.025, -0.48, -1.331, -1.573, -0.966, -0.68, -0.295, 0.069, 1.527,
+                0.812, -0.253, 0.726, -0.689, 1.448, 0.549, -1.356, 0.755, 0.816, -2.686, -0.748, -0.474,
+                -1.929, -1.067, -0.948, 0.507, 0.3, 2.626, -0.394
+              ],
+              "scale_walk": [
+                1.153, 0.079, 0.271, -1.16, -1.911, -0.767, 0.762, 1.583, 0.604, 0.498, -0.839, 1.534, 1.344,
+                -0.531, -0.046, -0.996, 1.467, 0.406, -0.095, 0.407, 0.441, -0.411, -1.242, -1.284, -1.738,
+                0.461, 2.219, -1.699, 0.138, 0.411, -0.985
+              ],
+              "step_noise": [
+                [0.204, -1.097],
+                [1.2, -0.594],
+                [0.101, 0.684],
+                [-0.43, -1.791],
+                [-0.531, 0.763],
+                [-0.085, 0.23],
+                [-1.08, 0.143],
+                [0.728, 0.036],
+                [1.908, -0.208],
+                [-1.041, -1.618],
+                [1.152, -0.059],
+                [1.012, 0.458],
+                [1.625, 1.266],
+                [-0.378, 0.274],
+                [1.085, -1.236],
+                [1.451, 1.212],
+                [0.983, -0.201],
+                [0.302, -1.117],
+                [0.058, -0.587],
+                [0.087, -0.495],
+                [0.284, 1.179],
+                [-1.31, 0.925],
+                [-1.992, -2.161],
+                [-0.119, 0.007],
+                [0.443, -1.647],
+                [-0.06, 0.127],
+                [1.255, -0.104],
+                [0.529, -0.977],
+                [-0.188, -0.446],
+                [0.703, -0.989],
+                [-0.834, 0.576]
+              ],
+              "inject_pick": [21, 7, 26],
+              "inject_position": [[0.304, -0.346], [1.088, 0.54], [1.733, 0.331]],
+              "inject_bias": [-0.949, -0.57, -0.987],
+              "resample_offset": 0.563
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 4,
+              "t": 28.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 353.4, "n": -9.4, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                1.264, 0.807, -1.239, 1.781, 0.245, -0.957, 0.386, -0.069, -0.773, -1.943, 0.037, 0.292,
+                -2.579, 0.555, 0.618, -0.47, 0.112, -0.281, -0.837, -0.36, 1.352, -1.451, 0.237, 0.184,
+                -0.708, -0.44, -1.4, -0.852, 0.015, 0.327, -0.898
+              ],
+              "scale_walk": [
+                3.056, -0.57, 0.127, -0.231, -0.4, 1.301, -0.479, 1.334, 1.142, -1.046, 1.035, -0.65, 2.736,
+                -0.386, -0.941, -1.911, -1.293, -0.581, -0.998, -1.229, -0.695, -0.207, 1.449, -1.703, -0.552,
+                -0.954, -1.515, -1.266, -0.906, 0.717, -0.194
+              ],
+              "step_noise": [
+                [-0.538, 0.611],
+                [0.281, -0.223],
+                [0.384, -0.828],
+                [0.627, 0.467],
+                [-0.412, -1.219],
+                [1.52, 0.094],
+                [3.051, -0.653],
+                [0.853, -0.434],
+                [0.254, 0.833],
+                [-0.799, -0.1],
+                [0.161, 0.113],
+                [0.596, 1.026],
+                [0.834, 0.263],
+                [-0.347, -1.13],
+                [-0.735, -0.529],
+                [0.683, -0.364],
+                [-1.242, 0.626],
+                [-0.803, -0.766],
+                [-0.226, 0.473],
+                [-2.413, -1.121],
+                [0.176, -0.364],
+                [-0.865, -0.541],
+                [1.385, -0.456],
+                [0.713, 0.792],
+                [-0.45, 0.443],
+                [-0.45, -0.61],
+                [-1.126, 0.875],
+                [-0.398, -0.552],
+                [-1.127, 1.809],
+                [0.742, -0.133],
+                [-0.695, -1.53]
+              ],
+              "inject_pick": [26, 9, 16],
+              "inject_position": [[1.162, 0.776], [-0.962, -0.556], [-0.427, 0.161]],
+              "inject_bias": [-0.146, -1.639, 1.474],
+              "resample_offset": 0.695
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 5,
+              "t": 35.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                1.261, 1.255, -0.208, 0.342, 0.737, 0.77, -0.164, -0.618, 0.035, -0.802, -0.556, -2.03, 0.084,
+                -1.027, -0.556, -0.053, 0.314, 1.889, 0.204, -1.413, 0.131, -0.596, 0.399, -0.686, -0.708,
+                -0.511, -0.628, -1.825, -0.668, -0.014, 1.2
+              ],
+              "scale_walk": [
+                -0.293, -0.372, 0.58, 0.539, 1.6, 0.585, -0.019, 1.338, 1.529, -0.475, 0.158, -1.681, -0.364,
+                -0.884, -0.214, -0.482, -0.166, -0.103, 0.493, 0.231, -0.562, -1.289, 1.235, 1.417, -0.454,
+                0.561, -1.526, -1.562, -0.27, 1.472, -1.047
+              ],
+              "step_noise": [
+                [-0.834, 1.608],
+                [-1.893, 0.646],
+                [0.488, -0.206],
+                [0.189, 2.622],
+                [-1.127, -0.314],
+                [-0.238, -0.69],
+                [-1.342, 1.593],
+                [0.22, -1.758],
+                [-0.703, 0.405],
+                [0.403, -1.44],
+                [-0.091, 0.261],
+                [0.393, 0.395],
+                [-1.823, 1.847],
+                [0.211, 1.806],
+                [2.863, -0.161],
+                [-1.234, 0.864],
+                [-0.181, -0.451],
+                [-1.033, 1.688],
+                [-0.443, -1.4],
+                [-0.448, -1.157],
+                [0.158, -0.419],
+                [-1.057, 0.602],
+                [-0.643, 0.724],
+                [1.261, -0.362],
+                [-0.647, 0.199],
+                [0.891, -0.003],
+                [0.14, -0.027],
+                [0.311, 0.629],
+                [-0.706, -0.483],
+                [0.044, -0.666],
+                [0.136, 0.536]
+              ],
+              "resample_offset": 0.629
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 6,
+              "t": 42.0,
+              "odom": {"de": 0.0, "dn": 0.0, "cov": [0.0, 0.0, 0.0], "ok": false},
+              "fix": {"e": 549.0, "n": 19.6, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                -0.604, -0.777, 1.751, 0.879, -1.12, -0.841, 1.874, 1.511, 0.128, 1.158, -1.487, 0.001, 0.741,
+                -1.86, -0.783, 0.783, 1.132, -0.593, 0.29, 1.601, -0.382, -1.333, -0.061, -0.393, 1.301, 0.16,
+                -0.802, 2.401, -0.5, 0.472, 0.676
+              ],
+              "scale_walk": [
+                0.784, 0.173, 0.587, -0.068, -1.419, -0.22, -0.198, -0.178, 0.136, -0.625, 1.323, 1.567, -2.2,
+                0.009, -0.711, -2.606, 0.41, -0.619, -0.376, -0.652, 1.087, 1.239, 0.277, 0.693, -0.112, 0.14,
+                -0.742, 0.035, -0.714, 0.373, 0.827
+              ],
+              "step_noise": [
+                [0.311, 1.184],
+                [2.69, -2.107],
+                [0.014, -0.569],
+                [-0.457, -1.358],
+                [0.053, -0.258],
+                [-0.633, -0.254],
+                [-0.593, -2.343],
+                [1.077, -0.303],
+                [-0.95, 0.306],
+                [-0.662, -2.174],
+                [0.887, -1.677],
+                [-0.218, 0.12],
+                [1.35, 1.19],
+                [0.166, -0.763],
+                [-0.416, 1.088],
+                [1.786, 0.544],
+                [-0.645, 1.029],
+                [-0.375, -0.408],
+                [-0.279, 0.59],
+                [0.275, 0.993],
+                [1.296, 0.513],
+                [-2.332, -1.697],
+                [0.159, -0.065],
+                [2.159, -0.03],
+                [-0.153, 0.944],
+                [1.064, -0.235],
+                [0.473, -1.134],
+                [-0.943, 1.233],
+                [-1.407, 0.922],
+                [0.678, 0.77],
+                [0.913, 0.564]
+              ],
+              "inject_pick": [11, 8, 28],
+              "inject_position": [[-0.601, 0.915], [-1.128, -0.705], [-0.363, 1.316]],
+              "resample_offset": 0.806
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 7,
+              "t": 49.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 433.3, "n": 385.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": -9.0}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                -1.354, 0.627, -2.126, 0.332, -0.454, -1.577, -0.42, -1.002, 0.168, 0.364, 1.489, -0.013,
+                0.101, -0.577, -0.024, 1.05, -1.926, 0.659, -0.535, 0.074, 0.325, 0.851, 0.238, -0.393, 0.312,
+                0.012, -0.204, 0.205, 0.874, 0.138, 0.155
+              ],
+              "scale_walk": [
+                -1.288, -0.127, -1.858, 0.72, -0.939, 1.295, 2.993, -0.397, 1.33, 0.404, -0.557, -0.841,
+                0.562, 1.395, 0.354, -1.512, -1.042, -0.228, 1.357, 0.283, 0.327, 1.211, -0.205, -0.089,
+                -0.182, -1.778, 0.467, 0.411, 0.975, -1.189, -0.816
+              ],
+              "step_noise": [
+                [0.934, 0.323],
+                [1.375, -0.863],
+                [0.201, -0.676],
+                [0.31, -0.485],
+                [0.536, 1.081],
+                [0.675, -1.808],
+                [0.94, 0.448],
+                [-1.043, -0.886],
+                [0.008, 0.574],
+                [-0.451, -1.623],
+                [0.282, 0.17],
+                [2.441, -1.289],
+                [2.524, 1.745],
+                [0.303, 1.659],
+                [0.097, 0.978],
+                [-0.734, 0.08],
+                [-1.015, -1.575],
+                [-0.272, -0.659],
+                [0.573, 1.271],
+                [-0.169, 0.059],
+                [0.188, -1.678],
+                [0.269, 0.011],
+                [-0.046, -1.1],
+                [-1.982, -0.25],
+                [0.316, 1.341],
+                [1.131, 1.455],
+                [0.37, 1.156],
+                [-0.206, 0.628],
+                [0.932, 2.689],
+                [0.243, -1.273],
+                [1.378, -0.791]
+              ],
+              "inject_pick": [2, 1, 7],
+              "inject_position": [[1.335, 0.596], [-0.612, 0.069], [-0.433, 0.615]],
+              "inject_bias": [-0.379, -0.766, -0.644],
+              "resample_offset": 0.591
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 8,
+              "t": 56.0,
+              "odom": {"de": 89.0, "dn": -4.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 708.5, "n": 19.2, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                0.289, -0.919, -0.089, 0.444, 2.337, 0.856, -2.984, -0.511, -0.397, 0.32, 1.569, 0.742,
+                -2.303, 0.307, 0.108, 0.413, 1.359, -1.091, 1.103, -1.654, 0.051, 0.381, 2.285, -0.702,
+                -1.694, 0.687, -0.661, 1.564, -0.708, -0.877, 1.244
+              ],
+              "scale_walk": [
+                0.085, 1.001, -1.43, 1.651, -0.589, 0.819, -1.005, -1.551, -0.257, 0.174, 1.577, 0.35, 0.716,
+                0.659, 3.11, -0.818, 1.255, -0.149, 0.261, -0.547, 1.162, -1.255, -1.322, -0.208, -1.158,
+                0.703, 0.922, -0.753, 0.784, -0.662, -0.044
+              ],
+              "step_noise": [
+                [0.007, 1.876],
+                [-0.0, -0.912],
+                [-0.918, 1.2],
+                [-1.669, -0.47],
+                [-0.38, -2.451],
+                [-0.469, 1.002],
+                [0.23, -0.901],
+                [0.69, 0.517],
+                [2.024, -0.742],
+                [-0.389, 0.041],
+                [-0.139, 0.086],
+                [-0.107, -0.695],
+                [-1.604, -0.561],
+                [-1.393, -1.052],
+                [-0.548, 0.503],
+                [0.848, -1.044],
+                [0.297, 0.792],
+                [-0.058, -1.655],
+                [-2.172, 0.777],
+                [0.897, 0.257],
+                [-1.074, 1.431],
+                [1.192, -0.069],
+                [-0.247, -1.982],
+                [0.727, -1.639],
+                [0.655, 0.704],
+                [0.068, 1.554],
+                [-0.348, 0.564],
+                [0.771, 0.223],
+                [-0.444, 1.205],
+                [0.398, -0.218],
+                [-0.191, 0.105]
+              ],
+              "inject_pick": [8, 12, 26],
+              "inject_position": [[-0.264, -1.09], [-1.245, -1.923], [0.209, 0.003]],
+              "resample_offset": 0.716
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 9,
+              "t": 63.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 612.4, "n": 379.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 11.0}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                -1.513, -0.353, -0.551, -1.363, 0.274, 0.115, -0.079, 0.743, -0.682, 1.331, -1.044, 0.485,
+                0.605, -0.291, 0.321, -1.315, -1.534, -0.232, -0.761, 0.56, -0.001, 0.586, 0.287, 0.172,
+                0.061, -0.405, -0.497, 2.003, -1.793, -0.219, 0.971
+              ],
+              "scale_walk": [
+                0.387, 1.376, 0.516, -1.296, -0.363, -1.439, 0.951, 1.408, -0.477, 0.507, -0.448, -1.477,
+                -0.486, -1.623, -0.609, 0.17, 0.685, 1.253, -0.376, 0.192, 0.377, 0.511, -2.896, -0.824, 0.75,
+                -1.167, 0.199, 0.785, -1.946, -0.241, 0.186
+              ],
+              "step_noise": [
+                [-0.041, -1.583],
+                [0.293, -0.615],
+                [0.768, 0.374],
+                [-0.607, 0.117],
+                [-0.75, -0.762],
+                [-1.643, -0.303],
+                [0.738, 0.045],
+                [-0.094, -0.706],
+                [-0.604, 0.663],
+                [-1.578, 1.978],
+                [-0.151, 2.084],
+                [1.085, -0.51],
+                [0.641, 0.161],
+                [0.365, 0.694],
+                [-0.649, -0.722],
+                [-0.524, -1.474],
+                [-0.371, 0.119],
+                [0.139, 0.08],
+                [-0.51, 0.671],
+                [-2.17, -0.518],
+                [-0.452, 0.771],
+                [0.537, 0.671],
+                [-0.117, 0.815],
+                [-1.14, -0.068],
+                [-2.254, 1.569],
+                [1.446, -0.746],
+                [-0.997, -2.247],
+                [-1.682, -0.029],
+                [-0.308, -1.626],
+                [-0.65, -0.815],
+                [0.319, 0.56]
+              ],
+              "inject_pick": [2, 11, 13],
+              "inject_position": [[-2.237, 0.032], [-0.211, 0.604], [-1.982, 0.619]],
+              "inject_bias": [-0.784, 0.122, 1.067],
+              "resample_offset": 0.953
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 10,
+              "t": 70.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 699.0, "n": 386.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 11.0}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                -1.455, 0.852, -1.283, -1.102, 0.461, -0.345, 0.637, 0.159, -0.166, 0.845, 2.049, -0.239,
+                1.341, 0.996, -0.028, 0.32, -1.075, -0.754, 0.14, -0.184, 1.165, -1.436, -0.43, -0.774,
+                -0.288, 1.029, -1.342, 0.715, -0.725, -0.459, 0.865
+              ],
+              "scale_walk": [
+                -0.417, 0.535, -0.018, -0.305, -0.492, -1.863, -0.877, 0.037, 0.074, -1.62, 0.876, 0.448,
+                -1.427, -1.168, 0.384, -1.883, -0.865, -0.175, -0.247, -0.176, 0.273, -0.916, -0.603, 1.939,
+                -1.518, -0.563, -0.002, -0.759, 1.112, -0.037, 0.649
+              ],
+              "step_noise": [
+                [-2.725, 1.081],
+                [1.043, -0.863],
+                [1.202, 0.162],
+                [0.826, 1.712],
+                [0.0, -1.113],
+                [-0.109, -1.374],
+                [-0.899, -0.86],
+                [-0.806, 1.074],
+                [0.745, -0.988],
+                [1.043, -1.769],
+                [-0.744, -0.225],
+                [1.106, 0.646],
+                [0.375, 1.225],
+                [0.64, 1.292],
+                [-0.861, -1.764],
+                [-0.49, 0.76],
+                [0.191, 0.821],
+                [0.643, 0.449],
+                [0.752, -0.783],
+                [1.028, -1.073],
+                [-0.18, -1.482],
+                [0.441, -1.618],
+                [1.342, -1.41],
+                [0.195, -0.204],
+                [-0.942, 1.186],
+                [-0.493, 1.404],
+                [-1.091, -0.867],
+                [-2.066, 0.49],
+                [0.854, 0.162],
+                [-0.225, -0.985],
+                [2.29, 0.681]
+              ],
+              "inject_pick": [19, 1, 8],
+              "inject_position": [[-2.674, 1.52], [1.919, 1.403], [-0.114, -0.653]],
+              "inject_bias": [-1.465, 0.474, -0.806],
+              "resample_offset": 0.905
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 11,
+              "t": 77.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 782.4, "n": 394.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 11.0}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                -0.699, -0.368, 0.842, 1.635, 0.094, -0.037, -1.172, -1.288, -1.121, 0.832, 0.194, 0.918,
+                0.372, -0.456, -1.299, -0.421, -1.485, 1.958, 0.22, -0.418, 1.953, -0.435, 0.511, -0.213,
+                0.311, -0.418, 0.448, 1.387, -1.317, -2.283, 1.314
+              ],
+              "scale_walk": [
+                0.123, 0.834, -0.337, 1.511, 1.791, -1.225, 0.632, -0.662, -1.673, -0.354, 0.523, -1.435,
+                -1.352, 1.188, -0.026, 0.346, -1.217, -0.726, 0.055, 0.119, 0.073, 1.53, 0.087, -1.631, -0.97,
+                -0.149, 1.197, -0.791, -0.495, -0.129, -0.82
+              ],
+              "step_noise": [
+                [-0.941, -0.349],
+                [0.891, 0.373],
+                [-0.408, 0.287],
+                [-1.418, 0.886],
+                [0.625, 0.177],
+                [-1.774, 1.93],
+                [-3.083, -1.136],
+                [-1.057, 0.576],
+                [-1.642, 0.111],
+                [-0.282, -0.422],
+                [0.738, 1.313],
+                [0.275, -0.404],
+                [-2.431, 1.361],
+                [-0.429, -1.998],
+                [0.037, 1.342],
+                [-0.265, -1.304],
+                [2.161, 0.502],
+                [0.232, 0.913],
+                [-2.309, -0.183],
+                [-0.278, 2.184],
+                [-0.679, -0.667],
+                [-1.514, -0.938],
+                [-0.313, 0.162],
+                [-0.304, 1.929],
+                [0.397, 0.546],
+                [1.286, 0.542],
+                [-0.628, -1.664],
+                [0.265, -0.939],
+                [1.238, -0.875],
+                [-2.355, -0.055],
+                [0.991, -0.307]
+              ],
+              "inject_pick": [15, 5, 4],
+              "inject_position": [[0.209, -0.139], [-0.723, -1.764], [1.33, 1.067]],
+              "inject_bias": [-1.067, 0.519, 0.232],
+              "resample_offset": 0.683
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 12,
+              "t": 84.0,
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 1071.4, "n": 6.6, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.5}},
+              "agl": null,
+              "heading_deg": 90.0
+            },
+            "draws": {
+              "heading_walk": [
+                -0.418, 0.664, -1.325, -0.63, -0.18, -0.109, -0.315, 0.12, 0.437, -1.009, -0.015, -0.637,
+                1.429, -1.529, -0.34, 0.609, -0.39, -0.438, -0.646, 0.219, -1.279, -0.179, -0.199, -1.58,
+                0.185, -0.564, 0.224, 0.785, 0.263, -1.283, 0.244
+              ],
+              "scale_walk": [
+                -1.704, -0.856, 1.616, -0.071, 1.505, -0.257, -0.062, -1.202, 0.887, -0.269, 0.568, 0.378,
+                0.481, 0.272, -0.095, -0.054, -0.753, -2.203, 0.449, 2.065, 1.053, 2.329, 0.458, -1.004,
+                -1.026, 0.731, 0.325, -0.186, 0.735, -0.901, 0.517
+              ],
+              "step_noise": [
+                [-0.296, 0.15],
+                [1.194, -0.146],
+                [1.389, 1.342],
+                [-0.77, 2.353],
+                [-1.253, -0.098],
+                [0.75, -2.304],
+                [1.052, 1.16],
+                [-0.106, 0.285],
+                [0.228, -0.201],
+                [1.096, -0.367],
+                [-0.034, 0.381],
+                [0.873, 1.129],
+                [-1.487, -2.049],
+                [-0.129, -0.044],
+                [-1.087, 0.32],
+                [0.648, 0.397],
+                [1.682, -1.041],
+                [0.032, 1.965],
+                [0.697, -1.125],
+                [0.213, 1.204],
+                [2.12, 0.679],
+                [1.191, -1.12],
+                [-0.247, 1.217],
+                [-0.969, -0.059],
+                [-1.891, 1.504],
+                [-0.131, 0.576],
+                [-1.524, -1.331],
+                [1.843, -0.347],
+                [-0.552, 0.519],
+                [0.563, -1.99],
+                [-0.99, 0.051]
+              ],
+              "inject_pick": [23, 17, 7],
+              "inject_position": [[-0.436, -0.284], [0.218, -0.699], [-0.847, -0.557]],
+              "inject_bias": [0.006, -0.153, -0.487],
+              "resample_offset": 0.414
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 13,
+              "t": 91.0,
+              "odom": {"de": 25.0, "dn": -75.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 1105.0, "n": -70.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
+              "agl": null,
+              "heading_deg": 180.0
+            },
+            "draws": {
+              "heading_walk": [
+                -0.053, 0.322, 0.364, -1.308, 0.982, -1.626, 0.548, -0.721, 0.58, 1.065, -1.912, 0.6, 0.267,
+                -0.48, 0.377, -0.512, 0.108, -1.074, 0.779, 0.582, 0.736, -0.675, 1.842, 1.98, -0.102, -0.435,
+                -0.426, 0.678, 1.023, -0.768, -2.06
+              ],
+              "turn_bias": [
+                0.443, -0.057, 0.158, 0.506, -1.137, 0.048, -0.318, 0.36, 1.21, -0.02, -0.887, 1.232, 0.689,
+                -0.232, -1.846, -0.913, 0.113, 0.519, -0.567, 0.403, -0.677, -0.465, 0.496, -0.314, 0.099,
+                0.838, 1.094, -0.638, -0.3, -1.38, -1.361
+              ],
+              "scale_walk": [
+                0.251, -0.574, -1.915, 0.481, -0.896, -0.367, 0.366, 0.346, -0.111, -2.055, 0.514, -0.652,
+                -1.477, -2.271, 1.271, 0.088, 0.058, 0.558, -0.132, -1.536, 0.629, 0.952, 0.466, 1.49, 1.86,
+                -0.851, -0.495, 0.839, 0.128, 0.163, 0.888
+              ],
+              "step_noise": [
+                [0.694, -0.49],
+                [0.078, -0.76],
+                [-0.242, -1.159],
+                [-2.013, -0.543],
+                [-0.637, 0.851],
+                [1.532, -0.017],
+                [0.431, -0.677],
+                [-0.967, -0.324],
+                [-0.324, 0.259],
+                [0.077, 1.623],
+                [-0.251, -1.685],
+                [0.087, -0.693],
+                [0.172, 1.094],
+                [-0.673, -0.106],
+                [0.487, -0.975],
+                [0.187, 0.517],
+                [0.785, 1.07],
+                [0.528, 0.366],
+                [-1.416, -2.703],
+                [-0.988, 1.399],
+                [0.095, -2.274],
+                [-0.442, 0.341],
+                [-1.87, 0.554],
+                [-1.164, 1.023],
+                [0.013, 3.078],
+                [-1.346, 0.268],
+                [-1.487, 1.136],
+                [0.113, 0.91],
+                [0.093, -1.179],
+                [-0.659, -1.244],
+                [-1.052, 0.137]
+              ],
+              "inject_pick": [18, 6, 16],
+              "inject_position": [[-0.57, 0.503], [-0.86, 0.2], [0.83, -0.192]],
+              "resample_offset": 0.608
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 14,
+              "t": 98.0,
+              "odom": {"de": 0.0, "dn": -90.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": null,
+              "agl": null,
+              "heading_deg": 180.0
+            },
+            "draws": {
+              "heading_walk": [
+                -0.437, 0.607, -0.315, -1.424, -0.419, -1.067, 1.491, 0.007, -1.474, 0.259, 0.712, 0.373,
+                -0.364, 0.143, 0.273, 0.995, 0.357, 2.255, -0.219, 1.519, 0.013, -1.703, -1.174, -1.816,
+                -1.716, 1.193, -0.66, 0.596, -0.891, -0.016, -1.053
+              ],
+              "scale_walk": [
+                0.858, -0.257, -0.454, -0.166, 2.163, 0.442, 0.829, -1.24, -0.65, 0.29, -1.853, 1.327, 0.266,
+                -0.021, -0.201, -0.237, -0.507, 1.382, 0.681, 1.234, -0.306, -0.88, 1.348, -1.216, -0.611,
+                0.704, 1.076, -1.314, -0.277, 0.023, -0.137
+              ],
+              "step_noise": [
+                [-0.86, 0.668],
+                [-0.528, -0.244],
+                [-2.245, -0.114],
+                [-1.937, 0.698],
+                [0.485, -0.512],
+                [0.156, 0.103],
+                [-0.152, 0.354],
+                [-0.129, -0.48],
+                [-0.796, 1.661],
+                [0.187, -0.026],
+                [0.713, -0.392],
+                [-0.386, 0.656],
+                [1.017, 0.661],
+                [-1.479, 0.051],
+                [-0.029, 0.445],
+                [-0.885, -1.049],
+                [-0.122, -0.889],
+                [-1.065, -0.076],
+                [0.912, 0.127],
+                [1.1, -0.996],
+                [0.693, -0.02],
+                [-0.879, -0.424],
+                [-0.86, -0.223],
+                [-0.749, 1.237],
+                [-0.365, -1.417],
+                [-0.203, 0.372],
+                [-0.324, 0.841],
+                [-0.91, -0.855],
+                [1.596, -0.005],
+                [0.526, 0.48],
+                [0.56, 0.033]
+              ],
+              "resample_offset": 0.391
+            }
+          },
+          {
+            "record": {
+              "flight": "invented",
+              "frame": 15,
+              "t": 105.0,
+              "odom": {"de": 0.0, "dn": -90.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "fix": {"e": 1108.0, "n": -245.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": -3.0}},
+              "agl": null,
+              "heading_deg": 180.0
+            },
+            "draws": {
+              "heading_walk": [
+                1.06, -0.493, 0.105, 0.667, -0.398, -1.52, 0.445, 1.056, 0.244, -1.658, 0.624, 1.93, -1.527,
+                -2.673, -0.247, 0.07, 0.764, 0.8, 0.088, 0.529, 0.327, 0.12, -0.058, -0.152, 0.688, 0.396,
+                -0.42, 1.071, -0.712, -0.227, 0.131
+              ],
+              "scale_walk": [
+                -1.862, -0.37, 0.836, 0.796, -1.167, -0.811, -1.052, -0.23, -0.063, -1.557, 0.31, 0.07,
+                -0.071, -0.657, -0.179, -1.736, 0.226, 0.206, -0.103, -1.151, 1.243, 1.103, -1.827, 0.404,
+                0.149, -2.504, 0.505, 0.635, 0.703, 0.158, -0.635
+              ],
+              "step_noise": [
+                [-0.498, 0.5],
+                [1.143, -0.475],
+                [-0.269, 0.681],
+                [-2.095, 0.438],
+                [-0.222, -2.133],
+                [0.754, -0.887],
+                [0.775, 1.344],
+                [-1.208, -1.162],
+                [-0.006, -1.698],
+                [0.716, 0.189],
+                [0.963, -1.775],
+                [0.205, 0.461],
+                [-1.74, 0.88],
+                [-1.33, 0.189],
+                [-1.268, 0.781],
+                [1.676, 0.077],
+                [0.05, 1.288],
+                [-0.413, 0.074],
+                [0.826, 0.442],
+                [1.567, 1.205],
+                [1.917, 0.031],
+                [1.146, -0.738],
+                [0.947, 1.78],
+                [2.366, -1.144],
+                [-0.087, 0.778],
+                [-0.772, 0.622],
+                [0.615, -0.385],
+                [-0.434, -0.81],
+                [0.39, 1.33],
+                [0.376, 2.803],
+                [-1.354, -0.473]
+              ],
+              "inject_pick": [1, 0, 5],
+              "inject_position": [[0.434, 0.89], [0.269, -0.126], [1.014, 0.503]],
+              "inject_bias": [0.803, 0.629, -0.563],
+              "resample_offset": 0.678
+            }
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": {
+        "frames": [
+          {"frame": 0, "position": null, "radius_m": null, "resampled": false},
+          {"frame": 1, "position": [83.235, -13.965], "radius_m": 39.593476735, "resampled": false},
+          {"frame": 2, "position": [169.422165675, -2.23572535], "radius_m": 35.182426449, "resampled": true},
+          {"frame": 3, "position": [269.472181391, -6.189835982], "radius_m": 24.978984951, "resampled": true},
+          {
+            "frame": 4,
+            "position": [352.597071888, -10.531426493],
+            "radius_m": 32.240473266,
+            "resampled": false
+          },
+          {
+            "frame": 5,
+            "position": [441.156419829, -12.747196262],
+            "radius_m": 35.160720123,
+            "resampled": false
+          },
+          {"frame": 6, "position": [546.053760985, -18.329450548], "radius_m": 0.0, "resampled": true},
+          {
+            "frame": 7,
+            "position": [636.606651586, -20.252441817],
+            "radius_m": 89.841159637,
+            "resampled": false
+          },
+          {
+            "frame": 8,
+            "position": [725.906470741, -23.270233701],
+            "radius_m": 12.667191922,
+            "resampled": true
+          },
+          {
+            "frame": 9,
+            "position": [812.967446555, -26.806221156],
+            "radius_m": 10.058920902,
+            "resampled": false
+          },
+          {
+            "frame": 10,
+            "position": [700.51367427, 372.872130309],
+            "radius_m": 30.951919649,
+            "resampled": true
+          },
+          {
+            "frame": 11,
+            "position": [787.740115397, 357.385616586],
+            "radius_m": 25.128543586,
+            "resampled": false
+          },
+          {
+            "frame": 12,
+            "position": [876.471119769, 341.951688176],
+            "radius_m": 33.408697065,
+            "resampled": false
+          },
+          {"frame": 13, "position": [1109.374846245, -69.286979053], "radius_m": 0.0, "resampled": true},
+          {
+            "frame": 14,
+            "position": [1101.54277798, -158.620141164],
+            "radius_m": 5.590681082,
+            "resampled": false
+          },
+          {
+            "frame": 15,
+            "position": [1095.096480515, -247.25008884],
+            "radius_m": 10.819781966,
+            "resampled": false
+          }
+        ],
+        "particles_after": [
+          {
+            "east": 1112.035,
+            "north": -246.89,
+            "heading_bias_rad": -0.041381757,
+            "scale": 0.994577,
+            "weight": 0.001658732
+          },
+          {
+            "east": 1114.51,
+            "north": -231.65,
+            "heading_bias_rad": -0.038344884,
+            "scale": 0.994954,
+            "weight": 0.001658732
+          },
+          {
+            "east": 1088.076451034,
+            "north": -246.318825505,
+            "heading_bias_rad": 0.079531163,
+            "scale": 0.995963,
+            "weight": 0.035536228
+          },
+          {
+            "east": 1084.553790835,
+            "north": -244.817112041,
+            "heading_bias_rad": 0.076667078,
+            "scale": 0.996211,
+            "weight": 0.035536256
+          },
+          {
+            "east": 1096.240963977,
+            "north": -255.719655165,
+            "heading_bias_rad": 0.076352919,
+            "scale": 0.996577,
+            "weight": 0.035536315
+          },
+          {
+            "east": 1123.21,
+            "north": -237.455,
+            "heading_bias_rad": -0.062186081,
+            "scale": 0.995212,
+            "weight": 0.001658732
+          },
+          {
+            "east": 1095.096480515,
+            "north": -243.024197846,
+            "heading_bias_rad": 0.090767593,
+            "scale": 0.995358,
+            "weight": 0.035536208
+          },
+          {
+            "east": 1090.679626565,
+            "north": -252.268757673,
+            "heading_bias_rad": 0.086196576,
+            "scale": 0.994111,
+            "weight": 0.035536209
+          },
+          {
+            "east": 1093.946554277,
+            "north": -247.989320115,
+            "heading_bias_rad": 0.074190456,
+            "scale": 0.994868,
+            "weight": 0.035536503
+          },
+          {
+            "east": 1098.03468237,
+            "north": -247.401195985,
+            "heading_bias_rad": 0.073305574,
+            "scale": 0.994314,
+            "weight": 0.035536742
+          },
+          {
+            "east": 1098.750273858,
+            "north": -253.653835454,
+            "heading_bias_rad": 0.087626,
+            "scale": 0.994038,
+            "weight": 0.035536208
+          },
+          {
+            "east": 1093.156849914,
+            "north": -244.886421627,
+            "heading_bias_rad": 0.092689201,
+            "scale": 0.996978,
+            "weight": 0.035536208
+          },
+          {
+            "east": 1093.947890606,
+            "north": -243.672777365,
+            "heading_bias_rad": 0.070729468,
+            "scale": 0.995776,
+            "weight": 0.035537448
+          },
+          {
+            "east": 1088.117152689,
+            "north": -247.25008884,
+            "heading_bias_rad": 0.067383672,
+            "scale": 0.994903,
+            "weight": 0.035539217
+          },
+          {
+            "east": 1091.137060862,
+            "north": -244.378182234,
+            "heading_bias_rad": 0.080766856,
+            "scale": 0.995201,
+            "weight": 0.035536223
+          },
+          {
+            "east": 1096.232399185,
+            "north": -250.379968763,
+            "heading_bias_rad": 0.086207048,
+            "scale": 0.993608,
+            "weight": 0.035536209
+          },
+          {
+            "east": 1094.052381254,
+            "north": -246.652585291,
+            "heading_bias_rad": 0.086500263,
+            "scale": 0.9953,
+            "weight": 0.035536209
+          },
+          {
+            "east": 1088.253803102,
+            "north": -247.962805632,
+            "heading_bias_rad": 0.096626663,
+            "scale": 0.997169,
+            "weight": 0.035536208
+          },
+          {
+            "east": 1100.011566673,
+            "north": -246.426063238,
+            "heading_bias_rad": 0.079944806,
+            "scale": 0.996159,
+            "weight": 0.035536243
+          },
+          {
+            "east": 1100.806636539,
+            "north": -247.293518755,
+            "heading_bias_rad": 0.091354024,
+            "scale": 0.995664,
+            "weight": 0.035536208
+          },
+          {
+            "east": 1102.153513704,
+            "north": -247.921342071,
+            "heading_bias_rad": 0.082410957,
+            "scale": 0.996518,
+            "weight": 0.03553622
+          },
+          {
+            "east": 1097.237673006,
+            "north": -251.254545043,
+            "heading_bias_rad": 0.072342152,
+            "scale": 0.995804,
+            "weight": 0.035536918
+          },
+          {
+            "east": 1096.306745746,
+            "north": -243.67084363,
+            "heading_bias_rad": 0.074179984,
+            "scale": 0.995102,
+            "weight": 0.035536553
+          },
+          {
+            "east": 1101.297783048,
+            "north": -247.598442066,
+            "heading_bias_rad": 0.070326297,
+            "scale": 0.994769,
+            "weight": 0.035538233
+          },
+          {
+            "east": 1094.953282244,
+            "north": -249.719184648,
+            "heading_bias_rad": 0.075248125,
+            "scale": 0.995119,
+            "weight": 0.035536404
+          },
+          {
+            "east": 1090.891730181,
+            "north": -244.889689731,
+            "heading_bias_rad": 0.088950705,
+            "scale": 0.993781,
+            "weight": 0.035536208
+          },
+          {
+            "east": 1096.559886435,
+            "north": -246.921809922,
+            "heading_bias_rad": 0.074975854,
+            "scale": 0.997162,
+            "weight": 0.035536458
+          },
+          {
+            "east": 1090.097112263,
+            "north": -252.350612442,
+            "heading_bias_rad": 0.089359112,
+            "scale": 0.994902,
+            "weight": 0.035536208
+          },
+          {
+            "east": 1101.724081733,
+            "north": -244.265181317,
+            "heading_bias_rad": 0.072237432,
+            "scale": 0.996007,
+            "weight": 0.035537165
+          },
+          {
+            "east": 1097.612009289,
+            "north": -238.651632155,
+            "heading_bias_rad": 0.079358376,
+            "scale": 0.995762,
+            "weight": 0.035536245
+          },
+          {
+            "east": 1093.62528264,
+            "north": -249.144505964,
+            "heading_bias_rad": 0.07580314,
+            "scale": 0.994809,
+            "weight": 0.035536352
+          }
+        ]
+      }
+    }
+  ],
+  "particles_own_random": [
+    {
+      "name": "default_settings",
+      "why": "4000 particles and your own random numbers. The expected values are the mean of 40 runs in Python, and the tolerance is wide enough for any single run.",
+      "input": {
+        "area_m2": 16000000.0,
+        "false_probability": 0.05,
+        "settings": {
+          "count": 4000,
+          "step_sigma_m": 2.0,
+          "missing_sigma_m": 100.0,
+          "heading_sigma_deg": 5.0,
+          "heading_walk_deg": 0.3,
+          "scale_sigma": 0.03,
+          "scale_walk": 0.001,
+          "rotation_sigma_deg": 1.0,
+          "rotation_limit_deg": 20.0,
+          "lost": 0.0001,
+          "inject_share": 0.03
+        },
+        "records": [
+          {
+            "flight": "invented",
+            "frame": 0,
+            "t": 0.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": -0.8, "n": -7.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 1,
+            "t": 7.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 94.9, "n": 10.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 2,
+            "t": 14.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 160.3, "n": -3.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 3,
+            "t": 21.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 258.2, "n": -2.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 4,
+            "t": 28.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 344.5, "n": 0.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 5,
+            "t": 35.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 449.5, "n": -3.7, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 6,
+            "t": 42.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 527.4, "n": -4.8, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 7,
+            "t": 49.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 616.9, "n": -16.3, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 8,
+            "t": 56.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 722.7, "n": -13.3, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 9,
+            "t": 63.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 824.0, "n": 8.6, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 10,
+            "t": 70.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 876.0, "n": 3.3, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 11,
+            "t": 77.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 976.8, "n": 0.4, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 12,
+            "t": 84.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 1080.5, "n": -23.9, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 13,
+            "t": 91.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 1167.2, "n": -3.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 14,
+            "t": 98.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 1271.5, "n": -14.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 15,
+            "t": 105.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 1358.9, "n": -13.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 16,
+            "t": 112.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 1436.0, "n": -10.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 17,
+            "t": 119.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 1547.4, "n": 6.8, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 18,
+            "t": 126.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 1649.2, "n": 7.7, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 19,
+            "t": 133.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": {"e": 1720.1, "n": 10.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 20,
+            "t": 140.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 21,
+            "t": 147.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 22,
+            "t": 154.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 23,
+            "t": 161.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 24,
+            "t": 168.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 25,
+            "t": 175.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 26,
+            "t": 182.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 27,
+            "t": 189.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 28,
+            "t": 196.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          },
+          {
+            "flight": "invented",
+            "frame": 29,
+            "t": 203.0,
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "fix": null,
+            "agl": null,
+            "heading_deg": 90.0
+          }
+        ],
+        "checked_frames": [1, 5, 12, 19, 24, 29]
+      },
+      "tolerance": 18.0,
+      "expected": [
+        {"frame": 1, "position": [92.169473276, 0.042753099], "radius_m": 32.618068093},
+        {"frame": 5, "position": [441.410448549, -7.906550188], "radius_m": 24.171921472},
+        {"frame": 12, "position": [1072.907429389, -17.342268364], "radius_m": 22.394845354},
+        {"frame": 19, "position": [1721.73458621, -13.270072687], "radius_m": 21.170524902},
+        {"frame": 24, "position": [2176.545308019, -26.666394636], "radius_m": 35.304736309},
+        {"frame": 29, "position": [2631.355004841, -40.01424593], "radius_m": 51.559385473}
+      ]
+    }
+  ]
+}

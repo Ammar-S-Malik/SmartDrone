@@ -1,0 +1,1762 @@
+{
+  "notes": [
+    "motion is the odometry since the previous frame. Its value means nothing when motion_ok is false.",
+    "null for a position and its radius: the filter had none.",
+    "null for level_m: nothing can be promised. Python uses inf.",
+    "When two bounds are equal, the reason that comes last in the alphabet is given.",
+    "Settings that are not listed belong to options that are off by default. The way odometry error grows is the flat one: a share of the distance."
+  ],
+  "monitor": [
+    {
+      "name": "no_windows",
+      "why": "Then nothing is compared.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 100.0,
+          "windows_m": [],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": []
+      },
+      "refused": true
+    },
+    {
+      "name": "a_window_of_zero",
+      "why": "It would compare with now.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 100.0,
+          "windows_m": [0.0],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": []
+      },
+      "refused": true
+    },
+    {
+      "name": "start_up",
+      "why": "A first fix can be false, so three fixes are needed before anything is promised.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 100.0,
+          "windows_m": [500.0, 1000.0, 2000.0],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": [
+          {
+            "frame": 0,
+            "position": [0.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 1,
+            "position": [90.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 2,
+            "position": [180.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 3,
+            "position": [270.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 4,
+            "position": [360.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 5,
+            "position": [450.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 1, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 2, "level_m": 34.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 3, "level_m": 38.5, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 4, "level_m": 43.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 5, "level_m": 47.5, "state": "NOMINAL", "reason": "separation 500 m"}
+      ]
+    },
+    {
+      "name": "no_position",
+      "why": "Without a position there is an alarm at once, and three fixes are needed again.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 100.0,
+          "windows_m": [500.0, 1000.0, 2000.0],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": [
+          {
+            "frame": 0,
+            "position": null,
+            "radius_m": null,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 1,
+            "position": null,
+            "radius_m": null,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 2,
+            "position": [180.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 3,
+            "position": [270.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 4,
+            "position": [360.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 5,
+            "position": [450.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 6,
+            "position": null,
+            "radius_m": null,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 7,
+            "position": null,
+            "radius_m": null,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 8,
+            "position": [720.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 9,
+            "position": [810.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 10,
+            "position": [900.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 11,
+            "position": [990.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "level_m": null, "state": "LOST", "reason": "no position"},
+        {"frame": 1, "level_m": null, "state": "LOST", "reason": "no position"},
+        {"frame": 2, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 3, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 4, "level_m": 34.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 5, "level_m": 38.5, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 6, "level_m": null, "state": "LOST", "reason": "no position"},
+        {"frame": 7, "level_m": null, "state": "LOST", "reason": "no position"},
+        {"frame": 8, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 9, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 10, "level_m": 61.0, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 11, "level_m": 65.5, "state": "NOMINAL", "reason": "separation 2000 m"}
+      ]
+    },
+    {
+      "name": "without_fixes_it_never_shrinks",
+      "why": "From frame 5 on there is no fix. The filter's radius goes up and down, the level only up. After 300 m the state is COASTING.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 100.0,
+          "windows_m": [500.0, 1000.0, 2000.0],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": [
+          {
+            "frame": 0,
+            "position": [0.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 1,
+            "position": [90.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 2,
+            "position": [180.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 3,
+            "position": [270.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 4,
+            "position": [360.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 5,
+            "position": [450.0, -0.0],
+            "radius_m": 30.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 6,
+            "position": [540.0, -0.0],
+            "radius_m": 55.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 7,
+            "position": [630.0, -0.0],
+            "radius_m": 20.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 8,
+            "position": [720.0, -0.0],
+            "radius_m": 40.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 9,
+            "position": [810.0, -0.0],
+            "radius_m": 30.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 10,
+            "position": [900.0, 0.0],
+            "radius_m": 55.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 11,
+            "position": [990.0, -0.0],
+            "radius_m": 20.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 12,
+            "position": [1080.0, 0.0],
+            "radius_m": 40.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 13,
+            "position": [1170.0, -0.0],
+            "radius_m": 30.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 14,
+            "position": [1260.0, 0.0],
+            "radius_m": 55.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 15,
+            "position": [1350.0, -0.0],
+            "radius_m": 20.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": false
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 1, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 2, "level_m": 34.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 3, "level_m": 38.5, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 4, "level_m": 43.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 5, "level_m": 47.5, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 6, "level_m": 55.0, "state": "NOMINAL", "reason": "filter"},
+        {"frame": 7, "level_m": 56.5, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 8, "level_m": 61.0, "state": "COASTING", "reason": "separation 2000 m"},
+        {"frame": 9, "level_m": 65.5, "state": "COASTING", "reason": "separation 2000 m"},
+        {"frame": 10, "level_m": 70.0, "state": "COASTING", "reason": "separation 2000 m"},
+        {"frame": 11, "level_m": 74.5, "state": "COASTING", "reason": "separation 2000 m"},
+        {"frame": 12, "level_m": 82.0, "state": "COASTING", "reason": "separation 500 m"},
+        {"frame": 13, "level_m": 83.5, "state": "COASTING", "reason": "separation 2000 m"},
+        {"frame": 14, "level_m": 88.0, "state": "COASTING", "reason": "separation 2000 m"},
+        {"frame": 15, "level_m": 92.5, "state": "COASTING", "reason": "separation 2000 m"}
+      ]
+    },
+    {
+      "name": "odometry_fails",
+      "why": "One failed step may hide 300 m, so the level passes the limit.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 100.0,
+          "windows_m": [500.0, 1000.0, 2000.0],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": [
+          {
+            "frame": 0,
+            "position": [0.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 1,
+            "position": [90.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 2,
+            "position": [180.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 3,
+            "position": [270.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 4,
+            "position": [360.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 5,
+            "position": [450.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [0.0, 0.0],
+            "motion_ok": false,
+            "fixed": true
+          },
+          {
+            "frame": 6,
+            "position": [540.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 7,
+            "position": [630.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 8,
+            "position": [720.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 1, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 2, "level_m": 34.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 3, "level_m": 38.5, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 4, "level_m": 43.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 5, "level_m": 347.5, "state": "LOST", "reason": "separation 500 m"},
+        {"frame": 6, "level_m": 352.0, "state": "LOST", "reason": "separation 500 m"},
+        {"frame": 7, "level_m": 356.5, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 8, "level_m": 361.0, "state": "LOST", "reason": "separation 2000 m"}
+      ]
+    },
+    {
+      "name": "a_recovery_needs_three_fixes",
+      "why": "The filter is unsure at frames 4 and 5. Frame 7 has no fix, which neither confirms the recovery nor speaks against it.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 100.0,
+          "windows_m": [500.0, 1000.0, 2000.0],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": [
+          {
+            "frame": 0,
+            "position": [0.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 1,
+            "position": [90.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 2,
+            "position": [180.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 3,
+            "position": [270.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 4,
+            "position": [360.0, 0.0],
+            "radius_m": 250.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 5,
+            "position": [450.0, -0.0],
+            "radius_m": 250.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 6,
+            "position": [540.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 7,
+            "position": [630.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 8,
+            "position": [720.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 9,
+            "position": [810.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 1, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 2, "level_m": 34.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 3, "level_m": 38.5, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 4, "level_m": 250.0, "state": "LOST", "reason": "filter"},
+        {"frame": 5, "level_m": 250.0, "state": "LOST", "reason": "filter"},
+        {"frame": 6, "level_m": 250.0, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 7, "level_m": 250.0, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 8, "level_m": 250.0, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 9, "level_m": 65.5, "state": "NOMINAL", "reason": "separation 2000 m"}
+      ]
+    },
+    {
+      "name": "back_the_way_it_came",
+      "why": "Odometry error grows with the distance flown, not with how far away that ended.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 100.0,
+          "windows_m": [500.0, 1000.0, 2000.0],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": [
+          {
+            "frame": 0,
+            "position": [0.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 1,
+            "position": [90.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 2,
+            "position": [180.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 3,
+            "position": [270.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 4,
+            "position": [360.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 5,
+            "position": [450.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 6,
+            "position": [540.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 7,
+            "position": [630.0, -0.0],
+            "radius_m": 25.0,
+            "motion": [90.0, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 8,
+            "position": [540.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [-90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 9,
+            "position": [450.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [-90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 10,
+            "position": [360.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [-90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 11,
+            "position": [270.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [-90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 12,
+            "position": [180.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [-90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 13,
+            "position": [90.0, 0.0],
+            "radius_m": 25.0,
+            "motion": [-90.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 1, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 2, "level_m": 34.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 3, "level_m": 38.5, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 4, "level_m": 43.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 5, "level_m": 47.5, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 6, "level_m": 52.0, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 7, "level_m": 56.5, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 8, "level_m": 61.0, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 9, "level_m": 65.5, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 10, "level_m": 70.0, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 11, "level_m": 74.5, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 12, "level_m": 79.0, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 13, "level_m": 83.5, "state": "NOMINAL", "reason": "separation 2000 m"}
+      ]
+    },
+    {
+      "name": "a_run_of_agreeing_false_fixes",
+      "why": "From frame 28 on every fix is 300 m too far north. The filter follows and still claims 28 m. Odometry saw no jump, so the level passes the limit and stays there.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 200.0,
+          "windows_m": [500.0, 1000.0, 2000.0],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": [
+          {
+            "frame": 0,
+            "position": [6.1, -7.7],
+            "radius_m": 28.0,
+            "motion": [95.0, 2.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 1,
+            "position": [91.3, -1.7],
+            "radius_m": 28.0,
+            "motion": [92.3, 3.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 2,
+            "position": [178.6, -0.6],
+            "radius_m": 28.0,
+            "motion": [91.0, -1.9],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 3,
+            "position": [263.9, -0.7],
+            "radius_m": 28.0,
+            "motion": [87.6, -2.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 4,
+            "position": [357.4, 10.0],
+            "radius_m": 28.0,
+            "motion": [94.1, -4.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 5,
+            "position": [450.7, -1.1],
+            "radius_m": 28.0,
+            "motion": [88.2, -1.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 6,
+            "position": [539.2, -2.0],
+            "radius_m": 28.0,
+            "motion": [90.7, 1.7],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 7,
+            "position": [626.8, -1.2],
+            "radius_m": 28.0,
+            "motion": [86.3, -5.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 8,
+            "position": [721.4, -0.7],
+            "radius_m": 28.0,
+            "motion": [90.0, 3.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 9,
+            "position": [812.9, -0.6],
+            "radius_m": 28.0,
+            "motion": [92.3, 0.6],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 10,
+            "position": [900.1, 4.6],
+            "radius_m": 28.0,
+            "motion": [89.0, 0.9],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 11,
+            "position": [991.6, -1.5],
+            "radius_m": 28.0,
+            "motion": [89.3, 2.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 12,
+            "position": [1079.5, 1.6],
+            "radius_m": 28.0,
+            "motion": [87.6, 0.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 13,
+            "position": [1175.8, -0.8],
+            "radius_m": 28.0,
+            "motion": [89.7, 1.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 14,
+            "position": [1259.3, 3.0],
+            "radius_m": 28.0,
+            "motion": [90.7, 7.7],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 15,
+            "position": [1347.3, -0.9],
+            "radius_m": 28.0,
+            "motion": [94.5, 4.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 16,
+            "position": [1442.6, 1.7],
+            "radius_m": 28.0,
+            "motion": [83.9, -1.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 17,
+            "position": [1530.3, 2.0],
+            "radius_m": 28.0,
+            "motion": [88.2, 1.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 18,
+            "position": [1611.5, 3.1],
+            "radius_m": 28.0,
+            "motion": [83.2, 3.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 19,
+            "position": [1707.1, -5.0],
+            "radius_m": 28.0,
+            "motion": [93.2, -3.9],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 20,
+            "position": [1800.8, 2.1],
+            "radius_m": 28.0,
+            "motion": [87.1, -2.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 21,
+            "position": [1888.7, -3.2],
+            "radius_m": 28.0,
+            "motion": [90.1, 1.9],
+            "motion_ok": true,
+            "fixed": false
+          },
+          {
+            "frame": 22,
+            "position": [1980.1, -0.2],
+            "radius_m": 28.0,
+            "motion": [96.1, -0.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 23,
+            "position": [2074.2, 2.2],
+            "radius_m": 28.0,
+            "motion": [92.3, 0.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 24,
+            "position": [2160.6, 3.3],
+            "radius_m": 28.0,
+            "motion": [95.3, 2.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 25,
+            "position": [2249.4, -2.8],
+            "radius_m": 28.0,
+            "motion": [94.1, -3.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 26,
+            "position": [2341.8, 1.7],
+            "radius_m": 28.0,
+            "motion": [89.4, -2.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 27,
+            "position": [2429.4, -2.3],
+            "radius_m": 28.0,
+            "motion": [94.5, 2.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 28,
+            "position": [2520.7, 292.5],
+            "radius_m": 28.0,
+            "motion": [89.1, -1.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 29,
+            "position": [2612.1, 301.5],
+            "radius_m": 28.0,
+            "motion": [91.5, -2.1],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 30,
+            "position": [2695.1, 300.2],
+            "radius_m": 28.0,
+            "motion": [87.2, 1.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 31,
+            "position": [2787.1, 302.3],
+            "radius_m": 28.0,
+            "motion": [97.4, -0.7],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 32,
+            "position": [2873.9, 297.3],
+            "radius_m": 28.0,
+            "motion": [88.3, -3.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 33,
+            "position": [2972.1, 303.5],
+            "radius_m": 28.0,
+            "motion": [86.0, 1.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 34,
+            "position": [3053.5, 298.5],
+            "radius_m": 28.0,
+            "motion": [92.6, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 35,
+            "position": [3151.0, 298.2],
+            "radius_m": 28.0,
+            "motion": [91.0, 0.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 36,
+            "position": [3244.8, 296.4],
+            "radius_m": 28.0,
+            "motion": [90.4, -4.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 37,
+            "position": [3331.1, 296.9],
+            "radius_m": 28.0,
+            "motion": [88.6, 0.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 38,
+            "position": [3424.2, 299.9],
+            "radius_m": 28.0,
+            "motion": [87.7, -1.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 39,
+            "position": [3508.9, 294.8],
+            "radius_m": 28.0,
+            "motion": [87.5, -1.0],
+            "motion_ok": true,
+            "fixed": true
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 1, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 2, "level_m": 49.334646744, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 3, "level_m": 56.848477458, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 4, "level_m": 73.031972337, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 5, "level_m": 66.175059788, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 6, "level_m": 70.131127332, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 7, "level_m": 78.39618406, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 8, "level_m": 78.113538261, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 9, "level_m": 82.568996425, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 10, "level_m": 91.679639626, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 11, "level_m": 87.497755464, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 12, "level_m": 94.119683437, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 13, "level_m": 93.709293111, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 14, "level_m": 97.432363118, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 15, "level_m": 108.88295279, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 16, "level_m": 109.471034004, "state": "NOMINAL", "reason": "separation 1000 m"},
+        {"frame": 17, "level_m": 107.457405521, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 18, "level_m": 114.673736495, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 19, "level_m": 122.680316673, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 20, "level_m": 123.303344928, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 21, "level_m": 130.0591912, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 22, "level_m": 130.578746177, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 23, "level_m": 133.267985477, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 24, "level_m": 137.088545612, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 25, "level_m": 143.352464736, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 26, "level_m": 139.011135757, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 27, "level_m": 159.885401922, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 28, "level_m": 410.463719903, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 29, "level_m": 424.160583329, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 30, "level_m": 415.639982325, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 31, "level_m": 422.420459329, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 32, "level_m": 421.275487106, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 33, "level_m": 420.761818134, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 34, "level_m": 425.137607034, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 35, "level_m": 421.651393481, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 36, "level_m": 428.651305288, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 37, "level_m": 432.384206976, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 38, "level_m": 444.591508659, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 39, "level_m": 437.415830091, "state": "LOST", "reason": "separation 2000 m"}
+      ]
+    },
+    {
+      "name": "a_short_run_and_the_way_back",
+      "why": "Frames 30 to 34 are wrong. The alarm comes back each time the far end of a window passes over them, 500, 1000 and 2000 m later.",
+      "input": {
+        "settings": {
+          "alert_limit_m": 200.0,
+          "windows_m": [500.0, 1000.0, 2000.0],
+          "growth_share": 0.05,
+          "missing_step_m": 300.0,
+          "floor_m": 20.0,
+          "recent_fix_m": 300.0,
+          "confirm_fixes": 3
+        },
+        "frames": [
+          {
+            "frame": 0,
+            "position": [-2.0, -0.5],
+            "radius_m": 28.0,
+            "motion": [90.8, 2.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 1,
+            "position": [95.0, 2.0],
+            "radius_m": 28.0,
+            "motion": [91.8, -3.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 2,
+            "position": [175.1, -0.0],
+            "radius_m": 28.0,
+            "motion": [87.4, -7.9],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 3,
+            "position": [268.1, 0.4],
+            "radius_m": 28.0,
+            "motion": [89.2, 4.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 4,
+            "position": [355.2, 0.7],
+            "radius_m": 28.0,
+            "motion": [86.7, 3.7],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 5,
+            "position": [450.7, 4.7],
+            "radius_m": 28.0,
+            "motion": [93.0, -0.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 6,
+            "position": [540.9, 1.5],
+            "radius_m": 28.0,
+            "motion": [90.0, 0.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 7,
+            "position": [625.5, 6.8],
+            "radius_m": 28.0,
+            "motion": [87.4, -0.8],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 8,
+            "position": [714.3, 3.3],
+            "radius_m": 28.0,
+            "motion": [89.9, 1.8],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 9,
+            "position": [809.0, -2.6],
+            "radius_m": 28.0,
+            "motion": [92.4, -2.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 10,
+            "position": [898.0, -2.0],
+            "radius_m": 28.0,
+            "motion": [92.5, -2.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 11,
+            "position": [991.1, -0.3],
+            "radius_m": 28.0,
+            "motion": [89.5, 1.1],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 12,
+            "position": [1084.4, -5.5],
+            "radius_m": 28.0,
+            "motion": [89.9, -0.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 13,
+            "position": [1170.0, -2.7],
+            "radius_m": 28.0,
+            "motion": [90.8, -1.7],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 14,
+            "position": [1262.3, -6.4],
+            "radius_m": 28.0,
+            "motion": [88.0, -0.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 15,
+            "position": [1349.0, 0.6],
+            "radius_m": 28.0,
+            "motion": [92.9, -0.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 16,
+            "position": [1435.5, 3.0],
+            "radius_m": 28.0,
+            "motion": [95.7, 0.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 17,
+            "position": [1530.5, 3.0],
+            "radius_m": 28.0,
+            "motion": [81.1, -1.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 18,
+            "position": [1622.9, -2.9],
+            "radius_m": 28.0,
+            "motion": [95.0, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 19,
+            "position": [1707.6, -0.6],
+            "radius_m": 28.0,
+            "motion": [88.7, -2.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 20,
+            "position": [1802.2, 2.6],
+            "radius_m": 28.0,
+            "motion": [94.0, 3.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 21,
+            "position": [1887.9, -1.8],
+            "radius_m": 28.0,
+            "motion": [92.0, 1.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 22,
+            "position": [1977.6, -1.8],
+            "radius_m": 28.0,
+            "motion": [94.3, 2.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 23,
+            "position": [2069.3, -0.4],
+            "radius_m": 28.0,
+            "motion": [86.3, 2.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 24,
+            "position": [2166.2, -1.5],
+            "radius_m": 28.0,
+            "motion": [90.5, -0.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 25,
+            "position": [2249.1, 1.4],
+            "radius_m": 28.0,
+            "motion": [92.3, 0.1],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 26,
+            "position": [2337.1, -1.1],
+            "radius_m": 28.0,
+            "motion": [81.2, 4.7],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 27,
+            "position": [2430.0, 2.3],
+            "radius_m": 28.0,
+            "motion": [93.1, -0.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 28,
+            "position": [2516.1, 4.1],
+            "radius_m": 28.0,
+            "motion": [88.9, 0.7],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 29,
+            "position": [2608.9, 0.5],
+            "radius_m": 28.0,
+            "motion": [86.1, 0.9],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 30,
+            "position": [2702.5, -258.0],
+            "radius_m": 28.0,
+            "motion": [89.3, -1.1],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 31,
+            "position": [2793.2, -259.5],
+            "radius_m": 28.0,
+            "motion": [87.2, -2.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 32,
+            "position": [2879.9, -259.1],
+            "radius_m": 28.0,
+            "motion": [93.3, 4.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 33,
+            "position": [2967.0, -256.4],
+            "radius_m": 28.0,
+            "motion": [91.5, -0.1],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 34,
+            "position": [3057.7, -263.8],
+            "radius_m": 28.0,
+            "motion": [87.4, 2.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 35,
+            "position": [3156.2, -0.4],
+            "radius_m": 28.0,
+            "motion": [94.8, -4.8],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 36,
+            "position": [3236.5, 5.6],
+            "radius_m": 28.0,
+            "motion": [93.5, -6.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 37,
+            "position": [3329.0, 3.2],
+            "radius_m": 28.0,
+            "motion": [89.0, 1.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 38,
+            "position": [3417.5, -0.7],
+            "radius_m": 28.0,
+            "motion": [85.9, -4.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 39,
+            "position": [3504.9, -5.7],
+            "radius_m": 28.0,
+            "motion": [90.6, 2.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 40,
+            "position": [3597.1, -0.2],
+            "radius_m": 28.0,
+            "motion": [88.6, 4.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 41,
+            "position": [3692.4, 7.3],
+            "radius_m": 28.0,
+            "motion": [87.7, 5.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 42,
+            "position": [3776.9, 3.0],
+            "radius_m": 28.0,
+            "motion": [90.4, 0.7],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 43,
+            "position": [3868.2, -0.5],
+            "radius_m": 28.0,
+            "motion": [91.8, 1.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 44,
+            "position": [3955.6, -4.4],
+            "radius_m": 28.0,
+            "motion": [95.5, 6.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 45,
+            "position": [4047.7, -3.6],
+            "radius_m": 28.0,
+            "motion": [91.6, -0.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 46,
+            "position": [4140.0, -2.1],
+            "radius_m": 28.0,
+            "motion": [86.5, -2.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 47,
+            "position": [4233.8, 0.5],
+            "radius_m": 28.0,
+            "motion": [90.0, -0.3],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 48,
+            "position": [4320.5, 3.4],
+            "radius_m": 28.0,
+            "motion": [89.9, 0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 49,
+            "position": [4411.6, -0.1],
+            "radius_m": 28.0,
+            "motion": [91.5, -4.1],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 50,
+            "position": [4499.7, -0.4],
+            "radius_m": 28.0,
+            "motion": [86.9, 3.4],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 51,
+            "position": [4593.2, 2.3],
+            "radius_m": 28.0,
+            "motion": [92.5, -1.6],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 52,
+            "position": [4681.1, 2.4],
+            "radius_m": 28.0,
+            "motion": [93.9, -2.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 53,
+            "position": [4768.4, 1.5],
+            "radius_m": 28.0,
+            "motion": [89.2, -5.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 54,
+            "position": [4855.8, 4.0],
+            "radius_m": 28.0,
+            "motion": [92.5, -0.0],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 55,
+            "position": [4950.3, 0.6],
+            "radius_m": 28.0,
+            "motion": [93.2, 2.1],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 56,
+            "position": [5041.8, -0.0],
+            "radius_m": 28.0,
+            "motion": [90.3, 0.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 57,
+            "position": [5129.2, 3.6],
+            "radius_m": 28.0,
+            "motion": [93.6, -0.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 58,
+            "position": [5220.3, -2.7],
+            "radius_m": 28.0,
+            "motion": [89.6, 0.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 59,
+            "position": [5311.3, -5.1],
+            "radius_m": 28.0,
+            "motion": [92.5, 2.8],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 60,
+            "position": [5405.0, -0.5],
+            "radius_m": 28.0,
+            "motion": [95.8, -0.2],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 61,
+            "position": [5490.1, 6.8],
+            "radius_m": 28.0,
+            "motion": [93.9, -1.9],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 62,
+            "position": [5586.5, 0.3],
+            "radius_m": 28.0,
+            "motion": [91.9, 0.5],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 63,
+            "position": [5671.9, 3.3],
+            "radius_m": 28.0,
+            "motion": [95.3, 1.9],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 64,
+            "position": [5765.0, -0.4],
+            "radius_m": 28.0,
+            "motion": [88.8, 1.9],
+            "motion_ok": true,
+            "fixed": true
+          },
+          {
+            "frame": 65,
+            "position": [5850.4, 3.7],
+            "radius_m": 28.0,
+            "motion": [91.2, -0.8],
+            "motion_ok": true,
+            "fixed": true
+          }
+        ]
+      },
+      "tolerance": 1e-06,
+      "expected": [
+        {"frame": 0, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 1, "level_m": null, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 2, "level_m": 48.966370379, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 3, "level_m": 49.819810285, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 4, "level_m": 51.023665121, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 5, "level_m": 60.54182413, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 6, "level_m": 62.310047792, "state": "NOMINAL", "reason": "separation 500 m"},
+        {"frame": 7, "level_m": 71.174304636, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 8, "level_m": 70.263467652, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 9, "level_m": 72.608689821, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 10, "level_m": 78.656265004, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 11, "level_m": 84.547104898, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 12, "level_m": 88.8633235, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 13, "level_m": 92.647105653, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 14, "level_m": 97.400012298, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 15, "level_m": 105.712457331, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 16, "level_m": 115.679172593, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 17, "level_m": 118.32787769, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 18, "level_m": 116.690486494, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 19, "level_m": 126.046969894, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 20, "level_m": 130.850442284, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 21, "level_m": 133.369948862, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 22, "level_m": 140.933134555, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 23, "level_m": 139.888327825, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 24, "level_m": 138.796354208, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 25, "level_m": 142.512732449, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 26, "level_m": 143.044071257, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 27, "level_m": 138.440886931, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 28, "level_m": 144.370667276, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 29, "level_m": 140.051877537, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 30, "level_m": 402.353573407, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 31, "level_m": 396.504195773, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 32, "level_m": 396.359763554, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 33, "level_m": 396.415641867, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 34, "level_m": 406.514214552, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 35, "level_m": 406.514214552, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 36, "level_m": 326.555499913, "state": "LOST", "reason": "separation 500 m"},
+        {"frame": 37, "level_m": 322.550074887, "state": "LOST", "reason": "separation 500 m"},
+        {"frame": 38, "level_m": 326.167659627, "state": "LOST", "reason": "separation 500 m"},
+        {"frame": 39, "level_m": 315.708056058, "state": "LOST", "reason": "separation 500 m"},
+        {"frame": 40, "level_m": 326.866852839, "state": "LOST", "reason": "separation 500 m"},
+        {"frame": 41, "level_m": 326.866852839, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 42, "level_m": 341.098636549, "state": "LOST", "reason": "separation 1000 m"},
+        {"frame": 43, "level_m": 336.446966526, "state": "LOST", "reason": "separation 1000 m"},
+        {"frame": 44, "level_m": 329.731194379, "state": "LOST", "reason": "separation 1000 m"},
+        {"frame": 45, "level_m": 333.393217135, "state": "LOST", "reason": "separation 1000 m"},
+        {"frame": 46, "level_m": 341.37170342, "state": "LOST", "reason": "separation 1000 m"},
+        {"frame": 47, "level_m": 341.37170342, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 48, "level_m": 341.37170342, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 49, "level_m": 133.321291929, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 50, "level_m": 140.64039101, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 51, "level_m": 139.704967681, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 52, "level_m": 139.17846786, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 53, "level_m": 395.173004438, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 54, "level_m": 398.004589018, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 55, "level_m": 395.564923239, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 56, "level_m": 391.368668723, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 57, "level_m": 405.828016501, "state": "LOST", "reason": "separation 2000 m"},
+        {"frame": 58, "level_m": 405.828016501, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 59, "level_m": 405.828016501, "state": "RECOVERING", "reason": "unconfirmed recovery"},
+        {"frame": 60, "level_m": 148.737561085, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 61, "level_m": 151.131485216, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 62, "level_m": 150.198022121, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 63, "level_m": 168.047775598, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 64, "level_m": 157.978202453, "state": "NOMINAL", "reason": "separation 2000 m"},
+        {"frame": 65, "level_m": 162.977952069, "state": "NOMINAL", "reason": "separation 2000 m"}
+      ]
+    }
+  ]
+}

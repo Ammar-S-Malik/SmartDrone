@@ -1,0 +1,115 @@
+{
+  "notes": [
+    "Heights are above the ground. Angles are in degrees.",
+    "The projection is azimuthal equidistant on the WGS84 ellipsoid: the distance and the bearing from (lat0, lon0) are exact."
+  ],
+  "ground_sample_distance": [
+    {
+      "name": "worked_by_hand",
+      "why": "400 * 0.000004 / 0.008 = 0.2 metres per pixel.",
+      "input": {"height_agl_m": 400.0, "pixel_pitch_m": 4e-06, "focal_length_m": 0.008},
+      "tolerance": 1e-09,
+      "expected": 0.2
+    },
+    {
+      "name": "twice_as_high",
+      "why": "Twice the height, twice the ground.",
+      "input": {"height_agl_m": 800.0, "pixel_pitch_m": 4e-06, "focal_length_m": 0.008},
+      "tolerance": 1e-09,
+      "expected": 0.4
+    },
+    {
+      "name": "on_the_ground",
+      "why": "At height 0 no ground is seen.",
+      "input": {"height_agl_m": 0.0, "pixel_pitch_m": 4e-06, "focal_length_m": 0.008},
+      "refused": true
+    },
+    {
+      "name": "below_the_ground",
+      "why": "Usually a height above the wrong level.",
+      "input": {"height_agl_m": -12.0, "pixel_pitch_m": 4e-06, "focal_length_m": 0.008},
+      "refused": true
+    },
+    {
+      "name": "no_pixel_size",
+      "why": "All three must be positive.",
+      "input": {"height_agl_m": 400.0, "pixel_pitch_m": 0.0, "focal_length_m": 0.008},
+      "refused": true
+    },
+    {
+      "name": "no_lens",
+      "why": "This would divide by zero.",
+      "input": {"height_agl_m": 400.0, "pixel_pitch_m": 4e-06, "focal_length_m": 0.0},
+      "refused": true
+    }
+  ],
+  "tilt_offset": [
+    {
+      "name": "level",
+      "why": "No tilt, no offset.",
+      "input": {"height_m": 466.0, "omega_deg": 0.0, "kappa_deg": 0.0},
+      "tolerance": 1e-06,
+      "expected": {"ahead_m": 0.0, "right_m": 0.0}
+    },
+    {
+      "name": "one_degree",
+      "why": "466 * tan(1 degree) is about 8.1 m.",
+      "input": {"height_m": 466.0, "omega_deg": 0.0, "kappa_deg": 1.0},
+      "tolerance": 1e-06,
+      "expected": {"ahead_m": 8.134060257, "right_m": 0.0}
+    },
+    {
+      "name": "omega_moves_left",
+      "why": "A positive omega moves it left.",
+      "input": {"height_m": 466.0, "omega_deg": 3.0, "kappa_deg": 0.0},
+      "tolerance": 1e-06,
+      "expected": {"ahead_m": 0.0, "right_m": -24.422025146}
+    },
+    {
+      "name": "both_angles",
+      "why": "The two angles do not mix.",
+      "input": {"height_m": 120.0, "omega_deg": -2.5, "kappa_deg": 4.0},
+      "tolerance": 1e-06,
+      "expected": {"ahead_m": 8.391217433, "right_m": 5.239313149}
+    }
+  ],
+  "to_east_north": [
+    {
+      "name": "the_origin",
+      "why": "The origin is (0, 0).",
+      "input": {"lat0": 32.0, "lon0": 119.0, "lat": 32.0, "lon": 119.0},
+      "tolerance": 0.001,
+      "expected": {"east_m": 0.0, "north_m": 0.0}
+    },
+    {
+      "name": "north_only",
+      "why": "East must stay 0.",
+      "input": {"lat0": 32.0, "lon0": 119.0, "lat": 32.01, "lon": 119.0},
+      "tolerance": 0.001,
+      "expected": {"east_m": 0.0, "north_m": 1108.868969196}
+    },
+    {
+      "name": "east_only",
+      "why": "0.01 degrees east is shorter than 0.01 degrees north.",
+      "input": {"lat0": 32.0, "lon0": 119.0, "lat": 32.0, "lon": 119.01},
+      "tolerance": 0.001,
+      "expected": {"east_m": 944.931416904, "north_m": 0.043697578}
+    },
+    {
+      "name": "five_kilometres_out",
+      "why": "Far enough that treating the Earth as flat is metres off, not millimetres.",
+      "input": {"lat0": 32.0, "lon0": 119.0, "lat": 31.96, "lon": 119.05},
+      "tolerance": 0.001,
+      "expected": {"east_m": 4726.707300442, "north_m": -4434.365873325}
+    }
+  ],
+  "to_lat_lon": [
+    {
+      "name": "and_back",
+      "why": "The way back from a point 3 km west and 4 km north.",
+      "input": {"lat0": 32.0, "lon0": 119.0, "east_m": -3000.0, "north_m": 4000.0},
+      "tolerance": 1e-08,
+      "expected": {"lat": 32.036068743, "lon": 118.968239226}
+    }
+  ]
+}

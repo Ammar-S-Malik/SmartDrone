@@ -123,8 +123,8 @@ fn fly(args: &Args, records: &[Record], origin: &LocalFrame) -> Outcome<Vec<Row>
     let alert_limit_m = args.alert_limit;
     let mut monitor =
         Monitor::new(MonitorSettings { alert_limit_m, growth, ..MonitorSettings::default() })?;
-    let missing_sigma_m = ParticleSettings::default().motion.missing_sigma_m;
-    let mut motion = MotionReader::new(missing_sigma_m, TURN_SIGMA_M);
+    let missing_sigma_mps = ParticleSettings::default().motion.missing_sigma_mps;
+    let mut motion = MotionReader::new(missing_sigma_mps, TURN_SIGMA_M);
 
     let start = Instant::now();
     let mut rows = Vec::with_capacity(records.len());

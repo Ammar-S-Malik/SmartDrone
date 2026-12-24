@@ -54,7 +54,7 @@ MILLIMETRE_DEG = 1e-8  # the same, in degrees
 # The settings that the default way of working reads. Those left out belong to options that are
 # off, so adding such an option does not change the cases.
 FILTER_SETTINGS = (
-    *("count", "step_sigma_m", "missing_sigma_m", "heading_sigma_deg", "heading_walk_deg"),
+    *("count", "step_sigma_m", "missing_sigma_mps", "heading_sigma_deg", "heading_walk_deg"),
     *("scale_sigma", "scale_walk", "rotation_sigma_deg", "rotation_limit_deg"),
     *("lost", "inject_share"),
 )
@@ -151,7 +151,7 @@ def answer_sharp_turn(given: dict):
 
 
 def answer_motion(given: dict):
-    reader = MotionReader(given["missing_sigma_m"], given["turn_sigma_m"])
+    reader = MotionReader(given["missing_sigma_mps"], given["turn_sigma_m"])
     rows = []
     for record in map(to_record, given["records"]):
         step, cov, turning = reader.step(record)
@@ -529,8 +529,8 @@ def motion() -> dict:
         return {"before_deg": before, "now_deg": now}
 
     def read(*rows):
-        sigma = ParticleSettings().missing_sigma_m
-        return {"missing_sigma_m": sigma, "turn_sigma_m": TURN_SIGMA_M, "records": list(rows)}
+        sigma = ParticleSettings().missing_sigma_mps
+        return {"missing_sigma_mps": sigma, "turn_sigma_m": TURN_SIGMA_M, "records": list(rows)}
 
     return {
         "notes": [
@@ -550,14 +550,43 @@ def motion() -> dict:
         "motion": [
             case(
                 "steps_and_a_failure",
-                "Nothing comes before frame 0. At frame 2 odometry fails: the last step is "
-                "repeated, with a wide doubt.",
+                "Nothing comes before frame 0. At frame 2 odometry fails: the aircraft is taken "
+                "to fly on at the speed of frame 1, with a wide doubt.",
                 read(row(0), row(1, step=(88.0, 3.0)), row(2, step=None), row(3)),
             ),
             case(
                 "failure_before_any_step",
-                "There is no last step to repeat yet.",
+                "No speed is known yet, so a high one along the heading is taken.",
                 read(row(0), row(1, step=None), row(2)),
+            ),
+            case(
+                "failures_with_no_heading",
+                "Without a direction the best guess is no motion, with doubt to match.",
+                read(row(0), row(1, step=None, heading=None)),
+            ),
+            case(
+                "over_open_water",
+                "The speed is the mean over the last five steps, so frame 1 no longer counts. "
+                "The doubt grows with the time between frames, 7 s here.",
+                read(
+                    row(0),
+                    *(row(k, step=(60.0 + 5.0 * k, 2.0 * k)) for k in range(1, 7)),
+                    *(row(k, step=None) for k in range(7, 10)),
+                    row(10),
+                ),
+            ),
+            case(
+                "blind_after_a_turn",
+                "The speed on the new course is unknown until odometry works again, so the old "
+                "one along the new heading is taken, and all of it may be wrong.",
+                read(
+                    row(0),
+                    row(1),
+                    row(2, step=(20.0, 60.0), heading=0.0),
+                    row(3, step=None, heading=0.0),
+                    row(4, step=(0.0, 80.0), heading=0.0),
+                    row(5, step=None, heading=0.0),
+                ),
             ),
             case(
                 "a_turn",
@@ -566,7 +595,8 @@ def motion() -> dict:
             ),
             case(
                 "a_turn_while_odometry_fails",
-                "Both doubts are added.",
+                "A turn may end close to where it began, so no motion is taken. Both doubts are "
+                "added.",
                 read(row(0), row(1), row(2, step=None, heading=0.0)),
             ),
         ],
@@ -700,7 +730,7 @@ def particle() -> dict:
             ),
             case(
                 "odometry_fails",
-                "The last step is repeated, with 100 m of doubt per axis.",
+                "The aircraft flies on at its last speed, with 42 m of doubt per axis.",
                 fly([row(0, (0.0, 0.0)), row(1), row(2, step=None)]),
             ),
             case(

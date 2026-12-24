@@ -142,7 +142,7 @@ impl<D: Draws> ParticleFilter<D> {
             area_m2,
             settings,
             draws,
-            motion: MotionReader::new(settings.motion.missing_sigma_m, TURN_SIGMA_M),
+            motion: MotionReader::new(settings.motion.missing_sigma_mps, TURN_SIGMA_M),
             started: false,
             particles: vec![Particle::default(); count],
             copies: vec![Particle::default(); count],

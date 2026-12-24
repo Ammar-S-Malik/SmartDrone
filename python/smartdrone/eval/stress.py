@@ -46,7 +46,7 @@ CLEAR_SHARE = 0.1
 
 def flown_m(records: list[Record]) -> np.ndarray:
     """Distance flown at each record according to odometry, so without using the truth."""
-    steps, _ = motions(records, missing_sigma_m=0.0)
+    steps, _ = motions(records, missing_sigma_mps=0.0)
     return np.cumsum(np.hypot(*steps.T))
 
 

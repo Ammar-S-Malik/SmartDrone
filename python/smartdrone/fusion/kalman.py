@@ -97,7 +97,7 @@ class KalmanFilter:
 
     def __init__(self, settings: KalmanSettings = KalmanSettings()) -> None:
         self._settings = settings
-        self._motion = MotionReader(settings.missing_sigma_m)
+        self._motion = MotionReader(settings.missing_sigma_mps)
         self._state: State | None = None
         # A second filter fed only by fixes the main one rejected, and how many agreed so far.
         self._rival: State | None = None

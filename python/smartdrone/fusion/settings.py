@@ -29,7 +29,11 @@ SHARED_OFFSET_M = 5.0
 @dataclass(frozen=True)
 class MotionSettings:
     step_sigma_m: float = 2.0  # added to every step, in case odometry claims to be perfect
-    missing_sigma_m: float = 100.0  # when odometry fails: about one step at 14 m/s and 7 s
+    # When odometry fails: how far off, per second, the last known speed may be on each axis.
+    # Measured on flights 03 and x01 without true positions, by predicting stretches that
+    # odometry did cover. After a minute 95% of the predictions were within 106 m (03) and
+    # 203 m (x01). With this value two standard deviations are about 200 m by then.
+    missing_sigma_mps: float = 6.0
     # Starting guesses for an uncalibrated compass and height, and how fast they may change.
     heading_sigma_deg: float = 5.0  # also added again at every sharp turn
     heading_walk_deg: float = 0.3

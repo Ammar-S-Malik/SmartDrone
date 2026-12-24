@@ -7,7 +7,7 @@ use serde::Deserialize;
 #[serde(default)]
 pub struct MotionSettings {
     pub step_sigma_m: f64, // added to every step, in case odometry claims to be perfect
-    pub missing_sigma_m: f64, // when odometry fails: about one step at 14 m/s and 7 s
+    pub missing_sigma_mps: f64, // when odometry fails: doubt about the speed, per axis
     // Starting guesses for an uncalibrated compass and height, and how fast they may change.
     pub heading_sigma_deg: f64, // also added again at every sharp turn
     pub heading_walk_deg: f64,
@@ -23,7 +23,7 @@ impl Default for MotionSettings {
     fn default() -> MotionSettings {
         MotionSettings {
             step_sigma_m: 2.0,
-            missing_sigma_m: 100.0,
+            missing_sigma_mps: 6.0,
             heading_sigma_deg: 5.0,
             heading_walk_deg: 0.3,
             scale_sigma: 0.03,

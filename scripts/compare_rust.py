@@ -58,7 +58,7 @@ class Flight:
         folder.mkdir()
         write_records(records, self.records_path)
         self.origin_path.write_text(json.dumps(origin), encoding="utf-8")
-        self.steps, _ = motions(records, KalmanSettings().missing_sigma_m)
+        self.steps, _ = motions(records, KalmanSettings().missing_sigma_mps)
 
     def rust(self, filter_name: str, growth: str, seed: int = 0) -> pd.DataFrame:
         """The path that the Rust program writes, with east and north in metres added."""
@@ -78,7 +78,7 @@ class Flight:
             np.array([record.odom.ok for record in self.records]),
             np.array([record.fix is not None for record in self.records]),
             MonitorSettings(alert_limit_m=LIMIT_M, growth=growth),
-            **sensors(self.records, KalmanSettings().missing_sigma_m),
+            **sensors(self.records, KalmanSettings().missing_sigma_mps),
         )
         columns = {"e": track[0][:, 0], "n": track[0][:, 1], "pl_m": levels}
         return pd.DataFrame(columns | {"state": [s.value for s in states], "reason": reasons})

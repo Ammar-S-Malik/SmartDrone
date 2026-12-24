@@ -72,7 +72,7 @@ def monitor_levels(
     growth: str,
 ) -> np.ndarray:
     """The monitor's level per frame, on top of the particle filter's (positions, radii)."""
-    steps, _ = motions(records, KalmanSettings().missing_sigma_m)
+    steps, _ = motions(records, KalmanSettings().missing_sigma_mps)
     levels, _, _ = run_monitor(
         *particle,
         steps,
@@ -80,7 +80,7 @@ def monitor_levels(
         np.array([record.fix is not None for record in records]),
         MonitorSettings(alert_limit_m=limit_m, growth=growth),
         np.array([(r.fix.e, r.fix.n) if r.fix else (np.nan, np.nan) for r in records]),
-        **sensors(records, KalmanSettings().missing_sigma_m),
+        **sensors(records, KalmanSettings().missing_sigma_mps),
     )
     return levels
 

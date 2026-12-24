@@ -50,12 +50,12 @@ def apply_all(
     seed: int = 0,
 ) -> dict[str, tuple[np.ndarray, np.ndarray, list, list]]:
     """(positions, levels, states, reasons) per method. Baselines have empty states."""
-    steps, _ = motions(records, KalmanSettings().missing_sigma_m)
+    steps, _ = motions(records, KalmanSettings().missing_sigma_mps)
     flown = np.cumsum(np.linalg.norm(steps, axis=1))
     ok = np.array([record.odom.ok for record in records])
     fixed = np.array([record.fix is not None for record in records])
     fixes = np.array([(r.fix.e, r.fix.n) if r.fix else (np.nan, np.nan) for r in records])
-    measured = sensors(records, KalmanSettings().missing_sigma_m)
+    measured = sensors(records, KalmanSettings().missing_sigma_mps)
     others = []
     for number in range(GROUPS):
         ignore = excluded(flown, number, GROUPS)

@@ -67,7 +67,7 @@ class ParticleFilter:
     ) -> None:
         self._area_m2, self._false_probability = area_m2, false_probability
         self._settings, self._rng = settings, np.random.default_rng(seed)
-        self._motion = MotionReader(settings.missing_sigma_m)
+        self._motion = MotionReader(settings.missing_sigma_mps)
         self._state: tuple[np.ndarray, ...] | None = None  # x, bias, scale, weights, offset
         self._distances, self._held = np.array([np.inf]), np.array([1.0])  # see radius()
 

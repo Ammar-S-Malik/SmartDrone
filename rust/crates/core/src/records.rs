@@ -6,6 +6,10 @@ use serde::Deserialize;
 pub const TURN_DEG: f64 = 30.0;
 /// Extra standard deviation per axis for a step across a sharp turn. See records.py for why.
 pub const TURN_SIGMA_M: f64 = 30.0;
+/// How many good steps the speed is averaged over.
+const SPEED_STEPS: usize = 5;
+/// The speed taken before any step was measured. Only a flight that starts blind uses it.
+const START_SPEED_MPS: f64 = 30.0;
 
 /// East variance, east-north covariance and north variance, in square metres.
 pub type Cov = [f64; 3];
@@ -94,40 +98,94 @@ pub struct Motion {
 
 /// Odometry one frame at a time, with gaps filled. Call step() once per record, in order.
 ///
-/// Where odometry failed, the best guess is that the aircraft carried on as before, so the last
-/// good step is repeated, with a standard deviation of missing_sigma_m per axis.
+/// Where odometry failed, the best guess is that the aircraft flew on at the speed it had, for as
+/// long as the clock says. records.py gives the reasons for this and for how far off it may be.
 #[derive(Debug, Clone)]
 pub struct MotionReader {
-    missing_sigma_m: f64,
+    missing_sigma_mps: f64,
     turn_sigma_m: f64,
-    // Two Options, because "no frame yet" and "a frame without a heading" are different things.
-    heading_before: Option<Option<f64>>,
-    last: [f64; 2],
+    before: Option<(f64, Option<f64>)>, // time and heading of the last frame
+    // The last good steps on this course, oldest first: east, north, seconds.
+    recent: [[f64; 3]; SPEED_STEPS],
+    count: usize, // how many of them are filled in
+    speed_mps: f64,
 }
 
 impl MotionReader {
-    pub fn new(missing_sigma_m: f64, turn_sigma_m: f64) -> MotionReader {
-        MotionReader { missing_sigma_m, turn_sigma_m, heading_before: None, last: [0.0; 2] }
+    pub fn new(missing_sigma_mps: f64, turn_sigma_m: f64) -> MotionReader {
+        MotionReader {
+            missing_sigma_mps,
+            turn_sigma_m,
+            before: None,
+            recent: [[0.0; 3]; SPEED_STEPS],
+            count: 0,
+            speed_mps: START_SPEED_MPS,
+        }
     }
 
     pub fn step(&mut self, record: &Record) -> Motion {
-        let Some(before) = self.heading_before.replace(record.heading_deg) else {
+        let Some((t, heading_deg)) = self.before.replace((record.t, record.heading_deg)) else {
             // Nothing comes before the first frame.
             return Motion { step: [0.0; 2], cov: [0.0; 3], turning: false };
         };
-        let mut cov = if record.odom.usable() {
-            self.last = [record.odom.de, record.odom.dn];
-            record.odom.cov
+        let turning = sharp_turn(heading_deg, record.heading_deg);
+        if turning {
+            self.count = 0;
+        }
+        let seconds = (record.t - t).max(1.0);
+        let (step, mut cov) = if record.odom.usable() {
+            let step = [record.odom.de, record.odom.dn];
+            if !turning {
+                // A step across a turn belongs to neither course.
+                self.add([step[0], step[1], seconds]);
+                let [east, north] = self.velocity();
+                self.speed_mps = east.hypot(north);
+            }
+            (step, record.odom.cov)
         } else {
-            let missing = self.missing_sigma_m.powi(2);
-            [missing, 0.0, missing]
+            let ([east, north], sigma_mps) = self.guess(record.heading_deg, turning);
+            let missing = (sigma_mps * seconds).powi(2);
+            ([east * seconds, north * seconds], [missing, 0.0, missing])
         };
-        let turning = sharp_turn(before, record.heading_deg);
         if turning {
             cov[0] += self.turn_sigma_m.powi(2);
             cov[2] += self.turn_sigma_m.powi(2);
         }
-        Motion { step: self.last, cov, turning }
+        Motion { step, cov, turning }
+    }
+
+    fn add(&mut self, step: [f64; 3]) {
+        if self.count == SPEED_STEPS {
+            self.recent.rotate_left(1); // the oldest goes to the end, where it is overwritten
+            self.count -= 1;
+        }
+        self.recent[self.count] = step;
+        self.count += 1;
+    }
+
+    /// Mean velocity over the recent steps. There must be at least one.
+    fn velocity(&self) -> [f64; 2] {
+        let mut sum = [0.0; 3];
+        for step in &self.recent[..self.count] {
+            for (total, value) in sum.iter_mut().zip(step) {
+                *total += value;
+            }
+        }
+        [sum[0] / sum[2], sum[1] / sum[2]]
+    }
+
+    /// (velocity, its standard deviation per axis) while odometry gives nothing.
+    fn guess(&self, heading_deg: Option<f64>, turning: bool) -> ([f64; 2], f64) {
+        if self.count > 0 {
+            return (self.velocity(), self.missing_sigma_mps);
+        }
+        match heading_deg.filter(|heading| heading.is_finite() && !turning) {
+            Some(heading) => {
+                let (sin, cos) = heading.to_radians().sin_cos();
+                ([self.speed_mps * sin, self.speed_mps * cos], self.speed_mps)
+            }
+            None => ([0.0; 2], self.speed_mps),
+        }
     }
 }
 

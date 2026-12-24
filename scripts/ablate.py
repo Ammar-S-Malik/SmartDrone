@@ -175,12 +175,12 @@ def watch(
     """Protection levels of the monitor without one part, for the navigator as it stands."""
     _, changes, overwritten = MONITOR[part]
     settings = MonitorSettings(alert_limit_m=limit_m, **{"growth": "terms_root"} | changes)
-    missing_sigma_m = KalmanSettings().missing_sigma_m
-    steps, _ = motions(records, missing_sigma_m)
+    missing_sigma_mps = KalmanSettings().missing_sigma_mps
+    steps, _ = motions(records, missing_sigma_mps)
     ok = np.array([record.odom.ok for record in records])
     fixed = np.array([record.fix is not None for record in records])
     fixes = np.array([(r.fix.e, r.fix.n) if r.fix else (np.nan, np.nan) for r in records])
-    measured = sensors(records, missing_sigma_m)
+    measured = sensors(records, missing_sigma_mps)
     for name, value in overwritten.items():
         measured[name] = np.full_like(measured[name], value)
     return run_monitor(*track, steps, ok, fixed, settings, fixes, **measured)[0]

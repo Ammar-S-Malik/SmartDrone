@@ -185,7 +185,7 @@ def navigate(
     """
     navigator, calibrator = ParticleFilter(area_m2), Calibrator() if gps_en else None
     search, monitor = Search(SearchSettings(reach_m=reach_m)), Monitor(settings)
-    motion = MotionReader(ParticleSettings().missing_sigma_m)
+    motion = MotionReader(ParticleSettings().missing_sigma_mps)
     position, level, state, found = np.full(2, np.nan), np.inf, State.LOST, False
     path, details = [], []
 

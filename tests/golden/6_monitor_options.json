@@ -1320,7 +1320,7 @@
     },
     {
       "name": "fit_growth",
-      "why": "Odometry reads 3% short and slightly turned, which 15 comparisons over 2 km teach.",
+      "why": "Odometry reads 3% short and slightly turned, which 15 comparisons over 2 km show.",
       "input": {
         "settings": {
           "alert_limit_m": 200.0,

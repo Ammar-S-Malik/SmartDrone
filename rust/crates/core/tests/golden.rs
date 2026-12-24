@@ -168,7 +168,8 @@ fn motion() {
         Ok(json!(sharp_turn(i["before_deg"].as_f64(), i["now_deg"].as_f64())))
     });
     check("3_motion", "motion", |i| {
-        let mut reader = MotionReader::new(number(i, "missing_sigma_m"), number(i, "turn_sigma_m"));
+        let mut reader =
+            MotionReader::new(number(i, "missing_sigma_mps"), number(i, "turn_sigma_m"));
         let records: Vec<Record> = read(&i["records"]);
         let rows = records.iter().map(|record| {
             let found = reader.step(record);

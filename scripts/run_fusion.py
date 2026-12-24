@@ -44,7 +44,7 @@ SYNTHETIC_AREA_M2 = 8000.0**2
 def run_all(records: list[Record], area_m2: float, seed: int) -> dict[str, tuple]:
     """(positions, radii) per method. Odometry alone claims no radius."""
     start = first_fix(records)
-    steps, _ = motions(records, KalmanSettings().missing_sigma_m)
+    steps, _ = motions(records, KalmanSettings().missing_sigma_mps)
     steps[: start + 1] = 0
     fix = records[start].fix
     odometry = np.array([fix.e, fix.n]) + np.cumsum(steps, axis=0)

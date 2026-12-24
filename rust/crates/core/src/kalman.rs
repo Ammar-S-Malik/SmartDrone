@@ -157,7 +157,7 @@ pub struct KalmanFilter {
 
 impl KalmanFilter {
     pub fn new(settings: KalmanSettings) -> KalmanFilter {
-        let motion = MotionReader::new(settings.motion.missing_sigma_m, TURN_SIGMA_M);
+        let motion = MotionReader::new(settings.motion.missing_sigma_mps, TURN_SIGMA_M);
         KalmanFilter { settings, motion, state: None, rival: None, votes: 0 }
     }
 

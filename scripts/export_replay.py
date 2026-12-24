@@ -103,7 +103,7 @@ def read_live(path_csv: Path, origin: LocalFrame) -> tuple[pd.DataFrame, np.ndar
 def judge(records: list[Record], area_m2: float, limit_m: float, growth: str) -> tuple:
     """(positions, the filter's own radii, the monitor's radii, states) for recorded matches."""
     points, own = run_particles(records, area_m2)
-    missing = MotionSettings().missing_sigma_m
+    missing = MotionSettings().missing_sigma_mps
     steps, _ = motions(records, missing)
     level, states, _ = run_monitor(
         points,
@@ -120,7 +120,7 @@ def judge(records: list[Record], area_m2: float, limit_m: float, growth: str) ->
 
 def odometry_only(records: list[Record], truth: np.ndarray, first: int) -> np.ndarray:
     """Motion steps added up from the last position that GPS gave."""
-    steps, _ = motions(records, MotionSettings().missing_sigma_m)
+    steps, _ = motions(records, MotionSettings().missing_sigma_mps)
     points = np.full(truth.shape, np.nan)
     points[first - 1] = truth[first - 1]
     points[first:] = truth[first - 1] + np.cumsum(steps[first:], axis=0)

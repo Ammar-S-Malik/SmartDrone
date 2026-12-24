@@ -40,7 +40,8 @@ def test_uncertainty_grows_without_fixes(name):
     coasting = radii[9::5]
     assert (np.diff(coasting) > 0).all()
     _, blind = FILTERS[name](_flight(40, fixes, missing=[20]))
-    assert blind[20] > radii[20] + 100
+    # One 7 s step guessed from the last speed: 6 m/s of doubt, so about 42 m per axis.
+    assert blind[20] > radii[20] + 40
 
 
 def test_rotation_teaches_the_heading_bias():

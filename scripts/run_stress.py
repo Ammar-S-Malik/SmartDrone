@@ -134,7 +134,7 @@ def navigate(
     motion_ok = np.array([record.odom.ok for record in records])
     fixed = np.array([record.fix is not None for record in records])
     fixes = np.array([(r.fix.e, r.fix.n) if r.fix else (np.nan, np.nan) for r in records])
-    measured = sensors(records, KalmanSettings().missing_sigma_m)
+    measured = sensors(records, KalmanSettings().missing_sigma_mps)
     tracks = {}
     for limit in ALERT_LIMITS_M:
         tracks["constant", limit] = positions, constant(positions, CONSTANT_M), None

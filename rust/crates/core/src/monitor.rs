@@ -1,0 +1,477 @@
+//! The integrity monitor: how wrong could the position be right now?
+//!
+//! At every frame it gives a protection level (a radius the true position should be inside), a
+//! state and the reason that set the level. The level is the largest of these bounds, because
+//! each covers a failure the others miss:
+//!
+//! ```text
+//! filter      The radius the filter itself claims.
+//! separation  An older position carried forward by odometry alone. If the old one was right,
+//!             the truth is near there, so our error is at most the gap between the two plus
+//!             what the old radius and odometry's own error allow. This is what catches a run
+//!             of agreeing false fixes: the filter believes them, but odometry never saw the
+//!             jump. GPS receivers use the same idea, called solution separation.
+//! floor       Errors that neighbouring fixes share, so that no agreement reveals them.
+//! ```
+//!
+//! integrity/monitor.py explains the odometry error terms, the choice of every setting, and what
+//! this cannot see. Its four ideas that are off by default are not ported: they may still change.
+
+use crate::Error;
+use crate::particle::Estimate;
+use crate::records::turned_by;
+use crate::stats::median;
+use serde::Deserialize;
+use std::collections::VecDeque;
+use std::fmt;
+
+/// The most values a Recent can hold. A fixed size keeps it out of the heap.
+const MOST: usize = 32;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    Nominal,    // level within the alert limit, with a recent fix
+    Coasting,   // level within the alert limit, on odometry only
+    Lost,       // level beyond the alert limit
+    Recovering, // fixes agree again but are not yet confirmed; still an alarm
+}
+
+impl State {
+    pub fn name(self) -> &'static str {
+        match self {
+            State::Nominal => "NOMINAL",
+            State::Coasting => "COASTING",
+            State::Lost => "LOST",
+            State::Recovering => "RECOVERING",
+        }
+    }
+}
+
+/// How odometry error grows with distance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Growth {
+    /// A flat share of the distance flown.
+    Flat,
+    /// Step noise, heading bias and scale, all added up.
+    Terms,
+    /// The same terms, but noise is independent of the other two, so the root of squares counts.
+    TermsRoot,
+}
+
+// An unknown name is an error, so a file that asks for an idea that is not here is refused
+// instead of quietly flown without it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MonitorSettings {
+    pub alert_limit_m: f64,  // the largest error the mission tolerates
+    pub windows_m: Vec<f64>, // look-back distances
+    pub growth: Growth,
+    pub growth_share: f64,   // Flat: error per metre flown
+    pub missing_step_m: f64, // possible error of a step where odometry failed
+    pub floor_m: f64,
+    pub recent_fix_m: f64, // flying further than this without a fix is coasting
+    pub confirm_fixes: u32, // accepted fixes needed to end an alarm
+
+    // The terms, each at two standard deviations.
+    pub step_sigma_m: f64, // per axis, for odometry that reports no variance of its own
+    pub turn_deg: f64,     // a heading this far from the leg's first one starts a new leg
+    pub leg_fixes: usize,  // the fewest whose median survives two false ones
+    pub leg_memory: usize, // the median looks back this many fixes
+    pub wide_deg: f64,     // doubt about the heading before that, and the largest bias believed
+    pub wander_deg: f64,   // how far the bias may stray from the median within a leg
+    pub rotation_sigma_deg: f64, // least spread of one measurement, however well they agree
+    pub scale_share: f64,  // doubt about the scale before leg_fixes
+    pub scale_wander: f64, // the ground rising or falling under the aircraft
+    pub scale_sigma: f64,  // least spread of one measurement
+    pub scale_limit: f64,  // a larger error is more likely a fault, so it is not corrected
+}
+
+impl Default for MonitorSettings {
+    fn default() -> MonitorSettings {
+        MonitorSettings {
+            alert_limit_m: 100.0,
+            windows_m: vec![500.0, 1000.0, 2000.0],
+            growth: Growth::Flat,
+            growth_share: 0.05,
+            missing_step_m: 300.0,
+            floor_m: 20.0,
+            recent_fix_m: 300.0,
+            confirm_fixes: 3,
+            step_sigma_m: 5.0,
+            turn_deg: 30.0,
+            leg_fixes: 5,
+            leg_memory: 15,
+            wide_deg: 10.0,
+            wander_deg: 1.0,
+            rotation_sigma_deg: 1.0,
+            scale_share: 0.02,
+            scale_wander: 0.01,
+            scale_sigma: 0.01,
+            scale_limit: 0.05,
+        }
+    }
+}
+
+/// Which bound or rule set the level.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Reason {
+    NoPosition,
+    Filter,
+    Floor,
+    Separation(f64), // the window in metres
+    Unconfirmed,
+}
+
+impl fmt::Display for Reason {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Reason::NoPosition => f.write_str("no position"),
+            Reason::Filter => f.write_str("filter"),
+            Reason::Floor => f.write_str("floor"),
+            Reason::Separation(window) => write!(f, "separation {window:.0} m"),
+            Reason::Unconfirmed => f.write_str("unconfirmed recovery"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Report {
+    pub level_m: f64, // infinite where nothing can be promised
+    pub state: State,
+    pub reason: Reason,
+}
+
+/// What the monitor is told about one frame.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Observation {
+    pub estimate: Option<Estimate>, // the navigator's position and 99% radius
+    pub motion: [f64; 2],           // odometry since the previous frame
+    pub motion_ok: bool,
+    pub fixed: bool, // whether a map fix was accepted
+    // Growth by terms needs the heading, and uses the rest where it is given.
+    pub heading_deg: Option<f64>,
+    pub variance: Option<[f64; 2]>, // (east, north) noise of this step
+    pub rotation_deg: Option<f64>,  // true heading = heading_deg + rotation_deg
+    pub scale: Option<f64>,         // true motion = scale * odometry
+}
+
+/// A past position, with the odometry totals at that moment.
+#[derive(Debug, Clone, Copy)]
+struct Anchor {
+    position: [f64; 2],
+    radius: f64,
+    moved: [f64; 2], // sum of odometry steps so far
+    flown: f64,      // distance so far
+    failures: u32,   // odometry failures so far
+    variance: f64,   // sum of the steps' noise variances so far, per axis
+    leg: usize,
+}
+
+/// The last few values, in a list of fixed size. A new one replaces the oldest.
+#[derive(Debug, Clone, Copy)]
+struct Recent {
+    values: [f64; MOST],
+    seen: usize, // how many were ever added
+    memory: usize,
+}
+
+impl Recent {
+    fn new(memory: usize) -> Recent {
+        Recent { values: [0.0; MOST], seen: 0, memory }
+    }
+
+    fn add(&mut self, value: f64) {
+        self.values[self.seen % self.memory] = value;
+        self.seen += 1;
+    }
+
+    /// (median, its error at two standard deviations), or None with fewer than `fewest` values.
+    fn steady(&self, fewest: usize, least_spread: f64) -> Option<(f64, f64)> {
+        let count = self.seen.min(self.memory);
+        if count < fewest {
+            return None;
+        }
+        let mut sorted = self.values; // an array is copied, so the order in self stays
+        let sorted = &mut sorted[..count];
+        let middle = median(sorted)?;
+        for value in sorted.iter_mut() {
+            *value = (*value - middle).abs();
+        }
+        // 1.48 times the median distance from the median is the standard deviation of a Gaussian.
+        // Like the median itself it ignores a few wild values.
+        let spread = (1.48 * median(sorted)?).max(least_spread);
+        // The median of n values has a standard deviation of 1.25 / sqrt(n) times theirs.
+        Some((middle, 2.0 * 1.25 * spread / (count as f64).sqrt()))
+    }
+}
+
+/// A stretch flown in one direction, over which the compass bias is taken as steady.
+#[derive(Debug, Clone, Copy)]
+struct Leg {
+    heading_deg: f64,
+    start: [f64; 2], // sum of odometry steps before this leg
+    rotations: Recent,
+}
+
+impl Leg {
+    /// (heading bias, doubt about it) in radians, positive clockwise.
+    fn bias(&self, s: &MonitorSettings) -> (f64, f64) {
+        match self.rotations.steady(s.leg_fixes, s.rotation_sigma_deg) {
+            Some((bias, error)) if bias.abs() <= s.wide_deg => {
+                (bias.to_radians(), (s.wander_deg + error).min(s.wide_deg).to_radians())
+            }
+            _ => (0.0, s.wide_deg.to_radians()),
+        }
+    }
+}
+
+/// Call step() once per frame, in order.
+#[derive(Debug, Clone)]
+pub struct Monitor {
+    settings: MonitorSettings,
+    longest: f64, // the longest window
+    anchors: VecDeque<Anchor>,
+    // Only the legs that the anchors still need. The first of them has the number first_leg.
+    legs: VecDeque<Leg>,
+    first_leg: usize,
+    scales: Recent,
+    // Odometry totals since the start.
+    moved: [f64; 2],
+    flown: f64,
+    failures: u32,
+    variance: f64,
+    last_step: [f64; 2],
+    // The last report, and how far an alarm is from ending.
+    level: f64,
+    reason: Reason,
+    alarm: bool,
+    confirmed: u32,
+    fix_flown: f64, // distance flown at the last accepted fix
+}
+
+impl Monitor {
+    pub fn new(mut settings: MonitorSettings) -> Result<Monitor, Error> {
+        let positive = |window: &f64| window.is_finite() && *window > 0.0;
+        if settings.windows_m.is_empty() || !settings.windows_m.iter().all(positive) {
+            return Err(Error::NoWindow);
+        }
+        if !(1..=MOST).contains(&settings.leg_memory) {
+            return Err(Error::LegMemory(MOST));
+        }
+        // Of equal bounds Python names the one that comes last in the alphabet, where 2000 comes
+        // before 500. Early in a flight all windows give the same bound, so this is common. In
+        // this order, "the last of the largest" is that one.
+        settings.windows_m.sort_by_key(|window| format!("{window:.0}"));
+        let longest = settings.windows_m.iter().copied().fold(0.0, f64::max);
+        Ok(Monitor {
+            longest,
+            // Anchors lie at least a 200th of the longest window apart, so 256 are never reached.
+            anchors: VecDeque::with_capacity(256),
+            legs: VecDeque::with_capacity(256),
+            first_leg: 0,
+            scales: Recent::new(settings.leg_memory),
+            moved: [0.0; 2],
+            flown: 0.0,
+            failures: 0,
+            variance: 0.0,
+            last_step: [0.0; 2],
+            level: f64::INFINITY,
+            reason: Reason::NoPosition,
+            alarm: true, // until the first position is confirmed
+            confirmed: 0,
+            fix_flown: 0.0,
+            settings,
+        })
+    }
+
+    /// Judge one frame. After an error the monitor has missed a step, so nothing it says later in
+    /// this flight can be relied on.
+    pub fn step(&mut self, seen: &Observation) -> Result<Report, Error> {
+        if self.settings.growth != Growth::Flat {
+            self.follow_heading(seen.heading_deg)?;
+        }
+        self.add_motion(seen);
+        let Some(estimate) = seen.estimate.filter(Estimate::is_sound) else {
+            (self.level, self.reason) = (f64::INFINITY, Reason::NoPosition);
+            (self.alarm, self.confirmed) = (true, 0);
+            return Ok(Report { level_m: self.level, state: State::Lost, reason: self.reason });
+        };
+        if seen.fixed {
+            self.fix_flown = self.flown;
+            if let (Some(leg), Some(rotation)) = (self.legs.back_mut(), sound(seen.rotation_deg)) {
+                leg.rotations.add(rotation);
+            }
+            if let Some(scale) = sound(seen.scale) {
+                self.scales.add(scale);
+            }
+        }
+        let (level, reason) = self.largest_bound(&estimate);
+        self.remember(&estimate);
+        Ok(self.decide(level, reason, seen.fixed))
+    }
+
+    /// Begin a new leg if the aircraft has turned.
+    fn follow_heading(&mut self, heading_deg: Option<f64>) -> Result<(), Error> {
+        let heading_deg = sound(heading_deg).ok_or(Error::NoHeading)?;
+        let turned = self.legs.back().is_none_or(|leg| {
+            turned_by(leg.heading_deg, heading_deg).abs() > self.settings.turn_deg
+        });
+        if turned {
+            let rotations = Recent::new(self.settings.leg_memory);
+            self.legs.push_back(Leg { heading_deg, start: self.moved, rotations });
+        }
+        Ok(())
+    }
+
+    fn add_motion(&mut self, seen: &Observation) {
+        let usual = self.settings.step_sigma_m.powi(2);
+        let variance = seen.variance.map_or(usual, |[east, north]| east.max(north));
+        // nan compares as smaller than anything, so it would hide every gap for the rest of the
+        // flight. A step with such a number counts as failed.
+        let numbers = [seen.motion[0], seen.motion[1], variance];
+        if seen.motion_ok && numbers.iter().all(|x| x.is_finite()) {
+            self.last_step = seen.motion;
+            self.variance += variance;
+        } else {
+            self.failures += 1; // best guess: it carried on as before
+        }
+        self.moved = add(self.moved, self.last_step);
+        self.flown += length(self.last_step);
+    }
+
+    fn largest_bound(&self, estimate: &Estimate) -> (f64, Reason) {
+        let mut largest = (estimate.radius_m, Reason::Filter);
+        let mut consider = |level: f64, reason: Reason| {
+            // Not a number means that something ran out of range, and then nothing is promised.
+            let level = if level.is_nan() { f64::INFINITY } else { level };
+            if level >= largest.0 {
+                largest = (level, reason);
+            }
+        };
+        consider(self.settings.floor_m, Reason::Floor);
+        for &window in &self.settings.windows_m {
+            // The newest anchor at least this far back, or the oldest there is early on.
+            let far = self.anchors.iter().rev().find(|a| self.flown - a.flown >= window);
+            if let Some(old) = far.or(self.anchors.front()) {
+                consider(self.bound(estimate.position, old), Reason::Separation(window));
+            }
+        }
+        largest
+    }
+
+    /// Largest error of this position if the old one was right to within its radius.
+    fn bound(&self, position: [f64; 2], old: &Anchor) -> f64 {
+        let (carried, growth) = self.since(old);
+        let expected = add(old.position, carried);
+        let gap = (position[0] - expected[0]).hypot(position[1] - expected[1]);
+        gap + old.radius + growth
+    }
+
+    /// (displacement by odometry since the old position, how wrong that may be).
+    fn since(&self, old: &Anchor) -> ([f64; 2], f64) {
+        let s = &self.settings;
+        let missing = s.missing_step_m * f64::from(self.failures - old.failures);
+        if s.growth == Growth::Flat {
+            let share = s.growth_share * (self.flown - old.flown);
+            return (subtract(self.moved, old.moved), share + missing);
+        }
+        let (stretch, scale_doubt) = self.scale();
+        let (mut carried, mut linked, mut start) = ([0.0; 2], 0.0, old.moved);
+        // Leg by leg: each has its own compass bias.
+        let mut legs = self.legs.iter().skip(old.leg - self.first_leg).peekable();
+        while let Some(leg) = legs.next() {
+            let end = legs.peek().map_or(self.moved, |next| next.start);
+            let [east, north] = subtract(end, start);
+            let (bias, doubt) = leg.bias(s);
+            let (sin, cos) = bias.sin_cos();
+            carried = add(carried, [cos * east + sin * north, cos * north - sin * east]); // clockwise
+            // One false fix spoils heading and scale alike, so their doubts are added.
+            linked += (doubt.tan() + scale_doubt) * east.hypot(north);
+            start = end;
+        }
+        let noise = 2.0 * (self.variance - old.variance).max(0.0).sqrt();
+        let together = if s.growth == Growth::Terms { noise + linked } else { noise.hypot(linked) };
+        ([stretch * carried[0], stretch * carried[1]], together + missing)
+    }
+
+    /// (what to multiply odometry by, doubt about it).
+    fn scale(&self) -> (f64, f64) {
+        let s = &self.settings;
+        match self.scales.steady(s.leg_fixes, s.scale_sigma) {
+            None => (1.0, s.scale_share),
+            Some((scale, _)) if (scale - 1.0).abs() > s.scale_limit => (1.0, s.scale_limit),
+            Some((scale, error)) => (scale, (s.scale_wander + error).min(s.scale_share)),
+        }
+    }
+
+    /// Keep this position as an anchor, and forget those that no window reaches any more.
+    fn remember(&mut self, estimate: &Estimate) {
+        // Spacing positions out keeps memory fixed even when hovering.
+        let spacing = self.longest / 200.0;
+        if self.anchors.back().is_none_or(|last| self.flown - last.flown >= spacing) {
+            self.anchors.push_back(Anchor {
+                position: estimate.position,
+                radius: estimate.radius_m.max(self.settings.floor_m),
+                moved: self.moved,
+                flown: self.flown,
+                failures: self.failures,
+                variance: self.variance,
+                leg: self.first_leg + self.legs.len().saturating_sub(1), // the present one
+            });
+        }
+        while self.anchors.get(1).is_some_and(|next| self.flown - next.flown >= self.longest) {
+            self.anchors.pop_front();
+        }
+        while self.anchors.front().is_some_and(|oldest| self.first_leg < oldest.leg) {
+            self.legs.pop_front();
+            self.first_leg += 1;
+        }
+    }
+
+    fn decide(&mut self, mut level: f64, mut reason: Reason, fixed: bool) -> Report {
+        let s = &self.settings;
+        let within = level <= s.alert_limit_m;
+        if !fixed && level < self.level {
+            // Without a fix there is no new information, so the level never shrinks.
+            (level, reason) = (self.level, self.reason);
+        }
+        let state = if !within {
+            (self.alarm, self.confirmed) = (true, 0);
+            State::Lost
+        } else if self.alarm {
+            // Usable by the numbers, but not yet to be believed. A frame without a fix neither
+            // confirms the recovery nor speaks against it.
+            self.confirmed += u32::from(fixed);
+            if fixed && self.confirmed >= s.confirm_fixes {
+                self.alarm = false;
+                State::Nominal
+            } else {
+                (level, reason) = (self.level, Reason::Unconfirmed);
+                if self.confirmed > 0 { State::Recovering } else { State::Lost }
+            }
+        } else if self.flown - self.fix_flown > s.recent_fix_m {
+            State::Coasting
+        } else {
+            State::Nominal
+        };
+        (self.level, self.reason) = (level, reason);
+        Report { level_m: level, state, reason }
+    }
+}
+
+fn sound(value: Option<f64>) -> Option<f64> {
+    value.filter(|x| x.is_finite())
+}
+
+fn add(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    [a[0] + b[0], a[1] + b[1]]
+}
+
+fn subtract(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    [a[0] - b[0], a[1] - b[1]]
+}
+
+fn length([east, north]: [f64; 2]) -> f64 {
+    east.hypot(north)
+}

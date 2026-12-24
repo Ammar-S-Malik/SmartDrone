@@ -1,0 +1,8 @@
+# A TEST flight. It may be run once, after the settings are frozen: see docs/test_protocol.md.
+#
+#     uv run python scripts/reproduce.py configs/flight_x06.toml
+#
+# Everything but the flight comes from the template, so all test flights are treated alike.
+
+template = "configs/flight_x01.toml"
+flight = "x06"

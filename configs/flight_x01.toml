@@ -1,0 +1,176 @@
+# One flight of the extended UAV-VisLoc set, from the downloaded archive to its saved scores.
+#
+#     uv run python scripts/reproduce.py configs/flight_x01.toml --list
+#
+# This is also the template of the test flights: configs/flight_x05.toml and the others name it
+# and change nothing but the flight. x01 is a DEVELOPMENT flight.
+#
+# {dataset}, {flight} and {number} are filled in below. {number} is the flight without its x. The
+# keys of a stage are explained in configs/flight_03.toml.
+
+dataset = "data/processed/uav_visloc_extended"
+flight = "x01"
+external = false
+
+# What --freeze saves. It covers every stage here, with all the code they import, and the files
+# below. After the freeze none of them may change until the test flights have been run.
+freeze_stages = [
+    "setup", "retrieval", "locate", "odometry", "fusion", "navigation", "save", "inject",
+]
+freeze_files = [
+    "configs/flight_x01.toml",
+    "configs/flight_x05.toml",
+    "configs/flight_x06.toml",
+    "configs/flight_x08.toml",
+    "configs/flight_x10.toml",
+    "configs/flights.toml",
+    "configs/splits.toml",
+    "docs/test_protocol.md",
+    "scripts/reproduce.py",
+    "uv.lock",
+]
+
+[[stage]]
+name = "setup"
+script = "scripts/setup_flight.py"
+args = ["{flight}"]
+gpu_gb = 2.0
+weights = ["xfeat.pt", "xfeat-lighterglue.pt"]
+inputs = ["data/raw/uav_visloc_extended/{number}.zip"]
+outputs = [
+    "results/setup_{flight}.json",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+]
+
+[[stage]]
+name = "retrieval"
+script = "scripts/retrieve_tiles.py"
+args = ["{dataset}", "{flight}"]
+gpu_gb = 2.5
+weights = ["dinov2_vitb14_pretrain.pth"]
+inputs = [
+    "configs/flights.toml#{flight}",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase1_retrieval_{flight}.csv",
+    "outputs/phase1/retrieval_{flight}.csv",
+]
+
+[[stage]]
+name = "locate"
+script = "scripts/locate_frames.py"
+args = ["{dataset}", "{flight}"]
+gpu_gb = 2.0
+weights = ["xfeat.pt", "xfeat-lighterglue.pt"]
+inputs = [
+    "configs/flights.toml#{flight}",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "outputs/phase1/retrieval_{flight}.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase1_location_{flight}.csv",
+    "outputs/phase1/fixes_{flight}.csv",
+    "outputs/phase1/fix_attempts_{flight}.csv",
+]
+
+[[stage]]
+name = "odometry"
+script = "scripts/run_odometry.py"
+args = ["{dataset}", "{flight}"]
+inputs = [
+    "configs/flights.toml#{flight}",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase2_odometry_{flight}.csv",
+    "outputs/phase2/odometry_{flight}.csv",
+]
+
+[[stage]]
+name = "fusion"
+script = "scripts/run_fusion.py"
+args = ["{dataset}", "{flight}"]
+inputs = [
+    "configs/flights.toml#{flight}",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "outputs/phase1/fixes_{flight}.csv",
+    "outputs/phase2/odometry_{flight}.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+]
+outputs = [
+    "results/phase2_fusion_{flight}.csv",
+    "outputs/phase2/records_{flight}.jsonl",
+    "outputs/phase2/origin_{flight}.json",
+    "outputs/phase2/calibration_{flight}.json",
+    "outputs/phase2/path_odometry_{flight}.csv",
+    "outputs/phase2/path_kalman_{flight}.csv",
+    "outputs/phase2/path_particle_{flight}.csv",
+]
+
+[[stage]]
+name = "navigation"
+script = "scripts/run_navigation.py"
+# From the images, frame by frame; it reads no earlier stage but the set-up.
+args = ["{dataset}", "{flight}", "--alert-limit", "200"]
+gpu_gb = 3.0
+weights = ["dinov2_vitb14_pretrain.pth", "xfeat.pt", "xfeat-lighterglue.pt"]
+inputs = [
+    "configs/flights.toml#{flight}",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase2_navigation_{flight}_al200.csv",
+    "results/phase2_navigation_{flight}_al200_latency.csv",
+    "outputs/phase2/navigation_{flight}_al200.csv",
+    "outputs/phase2/navigation_details_{flight}_al200.csv",
+    "outputs/phase2/navigation_calibration_{flight}_al200.json",
+]
+
+# Every method on the frames flown without GPS, kept for scripts/test_report.py pool.
+[[stage]]
+name = "save"
+script = "scripts/test_report.py"
+args = ["save", "{flight}"]
+inputs = [
+    "configs/splits.toml",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",
+    "results/phase2_navigation_{flight}_al200.csv",
+    "outputs/phase2/records_{flight}.jsonl",
+    "outputs/phase2/origin_{flight}.json",
+    "outputs/phase2/path_odometry_{flight}.csv",
+    "outputs/phase2/path_kalman_{flight}.csv",
+    "outputs/phase2/path_particle_{flight}.csv",
+    "outputs/phase2/navigation_{flight}_al200.csv",
+]
+outputs = ["outputs/evaluation/scored_{flight}.csv"]
+
+# The same flight with runs of wrong fixes put into its records.
+[[stage]]
+name = "inject"
+script = "scripts/test_report.py"
+args = ["inject", "{flight}", "--dataset", "{dataset}"]
+inputs = [
+    "configs/splits.toml",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "results/phase2_fusion_{flight}.csv",
+    "outputs/phase2/records_{flight}.jsonl",
+    "{dataset}/{flight}/satellite{flight}.tif",
+]
+outputs = ["outputs/evaluation/injected_{flight}.csv"]

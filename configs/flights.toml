@@ -43,3 +43,11 @@ gsd_per_m = 0.000247163
 ground_m = 10.0
 tile_m = 180.0  # the stored crop is 1876 px * 0.0979 = 184 m wide
 crop_m = 300.0  # 1.6 * 184 = 294
+
+[x02]
+# Measured by scripts/setup_flight.py on frames 0 to 100, while GPS worked.
+# What it rests on is in results/setup_x02.json.
+gsd_per_m = 0.000248874
+ground_m = 17.0
+tile_m = 180.0
+crop_m = 300.0

@@ -1,0 +1,19 @@
+{
+ "flight": "x02",
+ "frames": 1071,
+ "gps_frames": 101,
+ "left_out_at_the_start": 0,
+ "turned_by": "phi1",
+ "matched": 50,
+ "height_m": 388.9,
+ "height_from_tilt_m": 330.9,
+ "its_standard_error_m": 28.0,
+ "rotation_deg": -3.6,
+ "footprint_m": 181.6,
+ "table": {
+  "gsd_per_m": 0.000248874,
+  "ground_m": 17.0,
+  "tile_m": 180.0,
+  "crop_m": 300.0
+ }
+}

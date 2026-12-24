@@ -4,9 +4,9 @@
 
 <!-- Every measured number has a comment beside it that names its file. "setting" marks a value taken from code or configs, not a measurement. -->
 
-> **Status.** The results below are from two development flights, 03 and x01. The test flights have
-> not been run. Anything missing is marked **[to be measured: ...]**. Nothing here is a claim about new
-> flights.
+> **Status.** The system was built on two flights, 03 and x01, and then tested once on four others with every
+> setting frozen. **The main claim did not hold** ([section 6](#6-the-test-four-new-flights)). Anything missing is
+> marked **[to be measured: ...]**.
 
 ## Abstract
 
@@ -26,7 +26,12 @@ Neither flight held a dangerous error that the filter's own radius missed, so on
 costs. With wrong fixes put into the harder flight on purpose, the filter alone was dangerously wrong
 without a warning in up to 26% of frames, and with the monitor in none. Only a shifted map got past it.
 <!-- results/phase4_stress_x01.csv: wrong fixes, 100 m, particles and monitor terms_root -->
-The monitor was designed on these two flights. Whether it holds on others has not been tested yet.
+
+**On four new flights, with every setting frozen, this did not carry over.** Two could not be flown at all,
+because the scale could not be measured. On the other two the median error was 16.1 and 9.5 m, but the monitor
+was no better than the filter's own radius widened to the same availability. It also missed a real error of
+up to 482 m for 55 s, probably over rising ground.
+<!-- results/test_matched.csv, test_table.csv and test_silent_errors.csv -->
 
 ## 1. The problem
 
@@ -52,7 +57,7 @@ A system that always alarms has a perfect HMI and is useless.
 **What was there before.** GeoAnchor (Günel, 2026) already combines odometry, satellite matching and a
 particle filter on ten real flights, most of them with a median error under 25 m. The navigation part of
 this project follows the same recipe and claims nothing new. The question here is the one after that:
-how far can each answer be trusted? See [section 7](#7-related-work).
+how far can each answer be trusted? See [section 8](#8-related-work).
 
 ## 2. Method
 
@@ -323,7 +328,7 @@ the placements:
 | 20 | 27.6 (26 to 29) / 99 | 0 / 33 | 16.0 (10 to 21) / 75 | 0 / 10 |
 | 40 | 42.9 (42 to 44) / 99 | 0 / 13 | 26.2 (17 to 34) / 73 | 0 / 7 |
 
-**This is the case for the monitor.** The filter believes a run of wrong fixes and stays confident, once
+**On these two flights this was the case for the monitor.** The filter believes a run of wrong fixes and stays confident, once
 for over five minutes. The monitor missed none, because odometry did not feel the jump. It pays by keeping
 its alarm on through the whole run and for a while after.
 
@@ -431,24 +436,104 @@ its match alone, only against how the aircraft has moved.
 
 ### Results still missing
 
-- **The test flights.** **[to be measured: the main table on the test flights, run once with every setting
-  frozen]**
-- **Other datasets.** AerialVL and VPAIR, once, after the freeze.
+- **Other datasets.** AerialVL and VPAIR, once, with the frozen system.
   **[to be measured: the frozen system on AerialVL and VPAIR]**
 
-## 6. Weaknesses and limits
+## 6. The test: four new flights
+
+Everything above was measured on flights the system was built on. The [test protocol](test_protocol.md) fixed
+the settings, the measurements and the rule for success before any test flight was opened. Each flight was
+then run once. <!-- configs/frozen_settings.json; results/test_runs/log.json -->
+
+### The main claim did not hold
+
+| Claim, at an alert limit of 200 m | Verdict |
+|---|---|
+| **A.** The monitor has fewer hazardous frames than each baseline at the same availability, on the flights as flown | **Failed** |
+| **B.** The same, with wrong fixes put in | **Not shown.** Only against the constant radius does the interval stay above zero |
+
+<!-- results/test_matched.csv: alert_limit_m = 200 -->
+
+HMI in percent, with every baseline scaled until it is available as often as the monitor:
+<!-- same file: monitor_hmi_pct, baseline_hmi_pct, difference_pct, low_pct, high_pct -->
+
+| | Available | Monitor | Kalman, 3 sigma | Filter's own radius | Constant radius |
+|---|---|---|---|---|---|
+| A, all four flights | 14.3 | 0.06 | 0 | 0 | 0.42 |
+| B, the two flights that could be flown | 20.4 | 1.1 | 4.1 | 4.4 | 5.2 |
+
+- **All methods work on the same saved filter output here.** The live loop below filters anew, so its frames
+  differ a little.
+- **In A the difference is a single frame.** The monitor is not clearly worse than the two filters' own radii, but
+  the rule was fixed beforehand, and it did not do better. **Widening the filter's own radius by one factor does
+  as well on these flights.** That factor was chosen with hindsight, which favours the baselines.
+- **In B the monitor had about a quarter of the hazardous frames**, but one of the two flights points the other
+  way against both filters. The intervals for the gain are −0.5 to 6.9 and −0.5 to 7.5.
+- At 100 m the monitor was available in 3.6% of frames, too few to compare. At 50 m it never was.
+
+### Two of the four flights could not be flown at all
+
+| Live loop, 200 m | x05 | x06 | x08 | x10 |
+|---|---|---|---|---|
+| Frames without GPS | 433 | 215 | 918 | 126 |
+| Median error | 16.1 m | 9.5 m | never started | never started |
+| 90% of frames within | 120.5 m | 33.9 m | – | – |
+| Usable | 40.0% (28 to 55) | 46.0% (38 to 51) | 0% | 0% |
+| **Over the limit without an alarm** | **2.1% (0 to 6.0)** | 0% | – | – |
+
+<!-- results/test_table.csv: Live loop; results/test_flights.csv -->
+
+On x08 and x10 too few frames of the first leg matched the map to measure the scale, so set-up stopped. They
+count as flights where no method ever gave a position. x08 was reported to be hard beforehand. Why these two
+fail has not been looked into, so a fault in the set-up cannot be ruled out.
+
+On x06 the first 86 frames were left out, as planned, because their recorded positions are wrong and could not
+stand in for GPS. <!-- results/setup_x06.json: left_out_at_the_start; configs/splits.toml: bad_reference -->
+
+### The monitor missed a real dangerous error
+
+![Error and claimed radius on test flight x05](figures/radius_x05.png)
+
+On x05 the error grew to 482 m while the monitor claimed at most 129 m. The alarm came 55 s after the error
+passed 200 m. <!-- results/test_silent_errors.csv; results/phase2_navigation_x05_al200.csv: longest_silent_s -->
+This is what the monitor exists to prevent, and the first natural case of it in this project. The cause was
+looked for afterwards, in the saved results only ([`explain_test.py`](../scripts/explain_test.py)):
+
+1. **Motion was measured 1.5 times too long** over the 17 frames since the last fix.
+   <!-- results/test_silent_errors.csv: measured_over_true_step -->
+   The likely reason is rising ground. The scale comes from the first leg and assumes flat ground. Closer
+   ground makes every step look longer. This has not been checked against an elevation map.
+2. **The map fixes stopped for the same reason.** Where steps came out over 25% too long, 6% of the frames had
+   a fix. Where the scale was right to within 10%, 76% had one.
+   <!-- results/test_motion_scale.csv: x05 -->
+3. **Without fixes, the monitor compares odometry with itself.** The estimate and the older position are then
+   both carried by the same motion, so they agree however wrong it is. The level stood still at 129 m.
+
+So the monitor's basic assumption, that odometry is wrong by a few percent at most, fails exactly where the
+map fixes fail too. The two are not independent.
+
+### Against what was expected
+
+The protocol wrote down three guesses. On the two flights that could be flown, median error and availability at
+200 m fell where expected. B was expected to be supported and was not. A was expected to end as "not shown" for
+lack of dangerous errors, but there was one, and the monitor missed it.
+
+**The monitor was not changed after this.** x05 and x06 have now been seen, so a better version would need
+other flights to be tested on. Flights 09, 11, 16 and 17 are still unopened.
+
+## 7. Weaknesses and limits
 
 1. **Availability on hard ground, and at 50 m anywhere.** On x01 the monitor allows 23% of frames at
    100 m. On flight 03 it allows 86%, but none at 50 m: the odometry error allowed over the 1,000 m it
    looks back, joined with the radius at both ends, is already more than that. This bound sets the level
    in 98% of frames there. <!-- outputs/phase2/navigation_03_al200.csv: reason, from frame 96 -->
-2. **No natural dangerous error.** The monitor has caught nothing real yet. Evidence that it works can so
-   far come only from faults that were put in on purpose.
-3. **The defaults were chosen after seeing both flights.** The growth rule, the look-back distances and
-   the witness were settled with their scores in view. There is an argument for each, but they need a
-   flight nobody has looked at.
-4. **Few flights.** Two flights give 23 stretches. To support a failure rate under 1% takes about 300
-   independent trials without a failure. <!-- arithmetic: 3 / N at 95% confidence -->
+2. **It is not shown to beat a simpler rule.** Widening the filter's own radius did as well on the test
+   flights. The evidence for the monitor comes from faults put in on purpose, mostly on the flights it was
+   designed on.
+3. **Without map fixes it is blind to bad odometry.** It then compares odometry with itself. This let a real
+   error of 482 m through (section 6).
+4. **Few flights.** Two development flights and two test flights that could be flown. To support a failure rate
+   under 1% takes about 300 independent trials without a failure. <!-- arithmetic: 3 / N at 95% confidence -->
    No aviation-grade rate can come out of a study of this size.
 5. **A shifted map cannot be seen.** If the whole map is off, every fix is off by the same amount, all of
    them agree, and odometry sees motion and not position. Only a second map or another sensor could tell.
@@ -457,11 +542,12 @@ its match alone, only against how the aircraft has moved.
    looks like odometry error is not seen either.
 7. **The sensor values are not raw.** The recorded heading and height may have been produced with help from
    GPS. A real aircraft without GPS would have worse ones.
-8. **Flat ground is assumed**, and terrain height is not modelled. Tall buildings and hills break this.
+8. **Flat ground is assumed**, and terrain height is not modelled. This is the likely cause of the worst
+   failure in the test. An elevation map would be the first thing to add.
 9. **Everything runs on recordings.** Nothing has flown, and nothing here reacts to its own mistakes the
    way a real aircraft would.
 
-## 7. Related work
+## 8. Related work
 
 The full list, with how far each source was read, is in [related work](related_work.md).
 
@@ -483,7 +569,7 @@ What was not found is all of this together: how often navigation by satellite ma
 without a warning on real flights, how often it is usable, and how fast it alarms. That is a missing
 measurement, not a missing method. This project has not supplied it yet.
 
-## 8. What was learned
+## 9. What was learned
 
 - **Check the geometry before the network.** Three matchers agreed on the same 18 m error. A tilt
   correction and one constant offset removed two thirds of it.
@@ -499,7 +585,11 @@ measurement, not a missing method. This project has not supplied it yet.
 - **A good flight cannot test a monitor.** The easiest flight was the natural one to start with, and the
   least able to answer the question.
 - **Raising an alarm is easy. Staying useful is hard.** Winning back availability at 100 m took more work
-  than the alarm itself. What remains is to show it on flights that played no part in the design.
+  than the alarm itself, and on new flights most of it was gone again.
+- **Two checks can fail together.** Map matching and odometry looked independent. Both depend on the same scale,
+  so one wrong assumption about the ground broke them at the same moment.
+- **Freezing the test first was worth it.** Without the rule for success written down, one missed frame out of
+  1,692 would have been easy to explain away.
 - **An alarm must not clear itself.** Looking back less far made the monitor usable, and also let a long
   run of wrong fixes look normal again once it filled the window. Keeping an old position as a witness
   closed that gap.
@@ -508,4 +598,6 @@ measurement, not a missing method. This project has not supplied it yet.
 
 `scripts/reproduce.py` with [`configs/flight_03.toml`](../configs/flight_03.toml) lists the stages from
 the raw files to the tables. The comments in the source of this page name the file behind each number.
+The test flights have their own lists, such as [`flight_x05.toml`](../configs/flight_x05.toml), and every run of
+them is logged in [`log.json`](../results/test_runs/log.json).
 Datasets and map images are not included.

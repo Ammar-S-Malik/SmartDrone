@@ -1,0 +1,54 @@
+# The external test: AerialVL and VPAIR, run ONCE with every setting frozen.
+#
+# 1. Fill in the facts below from the downloaded files. They describe the data; choosing them
+#    to improve a result would be tuning on the test set.
+# 2. Commit the code, then freeze it. This is the only freeze; there is nothing to fill in here:
+#
+#        uv run python scripts/reproduce.py configs/flight_03.toml --freeze
+#
+#    It writes configs/frozen_settings.json with the date, the commit, every setting, a
+#    fingerprint of the code and the network weights. Commit that file too.
+# 3. Run once, from a config with `external = true`. scripts/reproduce.py refuses to start if
+#    anything in the freeze has changed. Add a [[runs]] entry, whatever the result.
+# 4. Any further run gets its own entry with the reason, and results/ keeps both.
+
+alert_limits_m = [50, 100, 200]
+
+[aerialvl]
+sequences = [
+    "long_trajtr/2023-03-16-18-04-01",
+    "long_trajtr/2023-03-18-12-18-25",
+    "long_trajtr/2023-03-18-12-47-05",
+    "long_trajtr/2023-03-18-14-38-32",
+    "long_trajtr/2023-03-18-15-01-14",
+    "long_trajtr/2023-03-18-15-40-18",
+    "short_trajtr/2023-03-11-11-48-35",
+    "short_trajtr/2023-03-16-16-58-43",
+    "short_trajtr/2023-03-18-16-30-27",
+    "short_trajtr/2023-03-18-16-43-16",
+    "short_trajtr/2023-03-18-16-55-37",
+]
+# Published nowhere we have found. Record where each value came from beside it.
+# metres_per_pixel =
+# height_m =            # above ground; may differ between sequences
+# camera_is_level =     # true states an assumption, not a measurement
+
+[vpair]
+# metres_per_pixel =    # changes with height above ground, so probably one per frame
+
+[vpair.confirmed]       # the arguments of smartdrone.data.vpair.Confirmed
+# time_units_per_second =
+# angle_unit =          # "deg" or "rad"
+# top_minus_yaw_deg =
+# columns = { filename = "", time = "", lat = "", lon = "", roll = "", pitch = "", yaw = "" }
+
+# One entry per run, including failed and repeated ones. Copy this block:
+#
+# [[runs]]
+# number = 1
+# date = ""             # YYYY-MM-DD
+# commit = ""
+# datasets = ["aerialvl", "vpair"]
+# results = ""          # file in results/
+# reason = "the planned run"
+# changed_since_last = ""

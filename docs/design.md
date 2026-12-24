@@ -1,0 +1,896 @@
+# How it works
+
+A drone flies with no GPS. It has a camera pointing down, a compass heading, a height, two tilt
+angles and a satellite map. This document follows one camera frame through the system, from raw
+image to the final answer: a position, and a radius the true position should be inside.
+
+Each section says what a part does, why it was chosen, and where it fails.
+
+**Status.** The whole loop runs on a real flight, one frame at a time: odometry, map search,
+matching, the particle filter and the integrity monitor ([the live loop](#the-live-loop)). The
+false-fix model is written, but no filter uses it yet (section 10). The test flights have not been
+run.
+
+**About the numbers.** Every measured number names the file in [`results/`](../results) it came
+from. All of them are from flight 03 of the UAV-VisLoc dataset. That is a development flight:
+settings were chosen while looking at it, and its ground scale was measured with ground truth over
+the whole flight, so other flights may do worse. Numbers called "settings" come from the code.
+Numbers in worked examples are made up to show the arithmetic, unless they say otherwise.
+
+## Contents
+
+1. [The pipeline](#1-the-pipeline)
+2. [Ground scale and tilt](#2-ground-scale-and-tilt)
+3. [Metres, not degrees](#3-metres-not-degrees)
+4. [Map crops](#4-map-crops)
+5. [Retrieval: where on the map could this be?](#5-retrieval-where-on-the-map-could-this-be)
+6. [Matching, and checking the fit](#6-matching-and-checking-the-fit)
+7. [Odometry](#7-odometry)
+8. [The Kalman filter](#8-the-kalman-filter)
+9. [The particle filter](#9-the-particle-filter)
+10. [False-fix probability](#10-false-fix-probability)
+11. [The integrity monitor](#11-the-integrity-monitor)
+12. [Evaluation](#12-evaluation)
+13. [Stress suite](#13-stress-suite)
+14. [Known limits](#14-known-limits)
+15. [Credits and related work](#15-credits-and-related-work)
+16. [Still open](#16-still-open)
+
+## 1. The pipeline
+
+```
+camera frame ──┬─► odometry: how far did we move? ─────────────┐
+heading,       │                                               ▼
+height, tilt   └─► north-up frame ─► retrieve ─► match ─► check ─► filters ─► monitor
+                                        ▲                                        │
+                    satellite map ──────┘                                        ▼
+                                                      position, protection level, state
+```
+
+Two sources of position with opposite weaknesses are combined:
+
+- **Odometry** measures motion between frames. It almost always works, but its errors add up.
+- **Map fixes** give a position directly. Their errors do not add up, but now and then one is
+  completely wrong and looks fine.
+
+The filters combine the two. The monitor asks a separate question: how wrong could the answer be
+right now?
+
+**Truth is kept apart.** The dataset stores the true position next to the sensor values.
+[`uav_visloc.py`](../python/smartdrone/data/uav_visloc.py) splits it into `frames.csv` (what the
+aircraft would know) and `truth.csv` (for scoring only). Navigation scripts save their answers
+before they open `truth.csv`. The one exception is the stretch at the start where GPS still works:
+its positions are used to measure how the camera is mounted (section 2).
+
+### The live loop
+
+Code: [`run_navigation.py`](../scripts/run_navigation.py),
+[`search.py`](../python/smartdrone/vision/search.py)
+
+The other scripts each run one part over a whole flight and save the result. This one flies: it
+takes the frames in order and never looks ahead. For every frame it
+
+1. measures the motion since the last frame,
+2. carries the estimate forward by that motion, and asks the monitor how far off it may now be,
+3. chooses places on the map to try, matches the frame to each, and keeps the accepted fit with the
+   most inliers,
+4. takes the camera's mounting offset out of that fix,
+5. updates the particle filter,
+6. asks the monitor for a protection level and a state. The state decides where step 3 looks next.
+
+| State before the frame | Places tried |
+|---|---|
+| `NOMINAL`, `COASTING` | One at the estimate, or seven if the possible error is over 200 m. Every fifth frame, and after any frame without a fix, also up to two far away that look alike |
+| `LOST` | The ten that look most alike, anywhere on the map. The estimate is ignored |
+| `RECOVERING` | Both: the estimate, and up to ten that look alike |
+
+The far-away tries matter. A search that only looks near the estimate can never find out that the
+estimate is wrong.
+
+**What is default and what is an option.** GPS is taken to work for the first leg, up to the first
+sharp turn; `--gps-frames N` changes that, and 0 means no GPS at all. The alert limit is 100 m
+unless `--alert-limit` says otherwise, and the results here were run with 200. Odometry error grows
+by the `terms_root` model unless `--growth` says otherwise (section 11). `--replay` answers from
+saved matches and needs no GPU, but it only knows the places that were tried before, so it checks
+the logic and is not a navigation result.
+
+**Speed** (`results/phase2_navigation_03_al200_latency.csv`, an RTX 5060 with 8 GB in a shared
+desktop PC): a typical frame took 0.20 s, and 95% took under 1 s. The slow ones are those
+where the whole map is searched, because each place tried costs one run of the matcher. The frames
+are about 7 s apart, so the loop keeps up with this flight. It has not been run on hardware a drone
+would carry.
+
+## 2. Ground scale and tilt
+
+Code: [`camera.py`](../python/smartdrone/geo/camera.py),
+[`flight_config.py`](../python/smartdrone/data/flight_config.py),
+[`scale.py`](../python/smartdrone/geo/scale.py)
+
+### Ground scale
+
+To compare a frame with a map, we need to know how much ground one pixel covers. This is the ground
+sample distance, or GSD. For a camera looking straight down, similar triangles give:
+
+```
+gsd = h * p / f
+
+gsd  metres of ground per pixel
+h    height above the ground, in metres
+p    width of one pixel on the sensor, in metres
+f    focal length of the lens, in metres
+```
+
+*Worked example.* At h = 400 m, with p = 0.000004 m (4 micrometres) and f = 0.008 m (8 mm):
+400 × 0.000004 / 0.008 = **0.2 m per pixel**.
+
+**The dataset does not give p or f.** But p / f does not change in flight, so it can be measured
+once, as metres per pixel for each metre of height. The drone has GPS until it loses it. At a known
+position the right piece of map is known, and only the scale at which the frame fits it is not.
+[`calibrate_scale.py`](../scripts/calibrate_scale.py) tries a range of scales on the first frames
+and keeps the one most of them agree on.
+
+**Every flight has its own entry** in [`configs/flights.toml`](../configs/flights.toml), read by
+[`flight_config.py`](../python/smartdrone/data/flight_config.py). A flight that is not listed is
+refused. Quietly using another flight's scale would give frames that look fine and match nothing,
+or match the wrong place.
+
+| Setting | Meaning | 03 | x01 |
+|---|---|---|---|
+| `gsd_m` | metres per pixel, the same for the whole flight | 0.1143 | |
+| `gsd_per_m` | metres per pixel for each metre above the ground | | 0.000247163 |
+| `ground_m` | ground level, taken off every recorded height | 0 | 10 |
+| `tile_m` | width of the square that retrieval compares | 210 | 180 |
+
+*Worked example, with the real settings of x01.* The recorded altitude is 406 m, so the height above
+the ground is 406 − 10 = 396 m. One pixel covers 0.000247163 × 396 = **0.0979 m**.
+
+**Tile size** follows from the scale. It is the largest square that stays inside a frame at any
+heading, so its diagonal has to fit the frame's short side. *On flight 03:* 2,652 pixels × 0.1143 =
+303 m, and 303 / √2 = 214, rounded down to **210 m**.
+
+**Where it fails.** Flight 03's scale was measured with ground truth over the *whole* flight, not
+only the stretch with GPS. It feeds every odometry step and every map crop, so results on 03 are not
+free of later true positions. Measured on the GPS stretch alone it comes out 0.7% larger. The scale
+of x01 used its first 79 frames only. The method also assumes one flat ground level, and a wrong
+level does not show: the measured scale absorbs it.
+
+### Tilt
+
+If the camera is tilted, the middle of the image is not the ground below the aircraft. The gap is:
+
+```
+offset = h * tan(angle)
+```
+
+*Worked example.* At h = 466 m and a tilt of just 1 degree: 466 × tan(1°) = 466 × 0.01746 =
+**8.1 m**. Small angles matter at this height.
+
+There are two tilt angles, so there are two offsets:
+
+```
+ahead = +h * tan(kappa)
+right = -h * tan(omega)
+```
+
+The dataset's README calls omega pitch and kappa roll. On flight 03 they act the other way round:
+the image centre moves ahead with kappa and sideways with omega. The code follows what was measured,
+and the loader's comments say so.
+
+To turn "ahead" and "right" into east and north, use the heading H (degrees clockwise from north):
+
+```
+east  = ahead * sin(H) + right * cos(H)
+north = ahead * cos(H) - right * sin(H)
+```
+
+*Worked example.* H = 90° means flying east. With ahead = 10 m and right = 0: east = 10 × 1 = 10 and
+north = 10 × 0 = 0. Ahead is east, as it should be.
+
+**What it changed.** Using tilt in odometry cut the median error per step from 14.6 m to 7.8 m
+(`results/phase2_odometry_03.csv`).
+
+**Where it fails.** The formulas assume flat ground. The swapped axes were found on flight 03. On
+x01 they also give a sensible answer: the height worked out from tilt alone is 361 m, give or take
+44, where the scale says 396 (noted in `configs/flights.toml`). They must still be checked on every
+new flight.
+
+### How the camera is mounted
+
+Code: [`calibration.py`](../python/smartdrone/fusion/calibration.py)
+
+A camera bolted on 2 degrees off vertical looks 466 × tan(2°) = 16 m to one side in every frame.
+Nothing later in the flight can reveal that, because all fixes share it. After the tilt correction,
+fixes on flight 03 still landed 16.1 m ahead of the aircraft (`results/phase1_location_03.csv`).
+
+So it is measured while GPS works. For each fix on the first leg, the difference from GPS is turned
+into metres ahead and to the right of the aircraft. The median of those is the mounting offset, and
+it is taken out of every fix after GPS is lost. The median is used so that a few false fixes change
+nothing. Fixes on the GPS leg itself are left alone: correcting them with an offset measured from
+them would make them look better than they are.
+
+The spread around the median says how accurate a single fix is, and replaces the fixed 15 m after
+the first leg. It is never taken as better than 5 m, because one leg cannot show errors that change
+slowly.
+
+On flight 03 the first leg is 96 frames. The live run measured 14.1 m ahead and 0.8 m to the left
+from 94 fixes, and used 5 m per axis from then on. It prints these when it finishes.
+
+**What it changed** (`results/phase2_fusion_03.csv`, the 672 frames after GPS is lost): the median
+error fell from 17.4 to 6.2 m with the Kalman filter, and from 17.9 to 6.3 m with the particle
+filter.
+
+**Where it fails.** A map shifted by a few metres looks exactly like a crooked camera. The offset is
+then measured wrong, and on a leg flown the other way it corrects in the wrong direction. The
+monitor's floor allows for this (section 11). At least 10 fixes are needed, or the run stops.
+
+### Images that were already turned
+
+The extended UAV-VisLoc set stores its frames already turned to put north at the top, by the
+recorded heading. So there are two angles, and mixing them up breaks things quietly:
+
+```
+phi1_deg   where the aircraft is heading
+top_deg    where the top of the stored image points = phi1_deg - turned_deg
+```
+
+*Worked example.* The aircraft flies east, so `phi1_deg` = 90. An original frame has its top towards
+the east: `top_deg` = 90, and it must be turned by 90° to put north up. An extended frame has had
+that done: `turned_deg` = 90, so `top_deg` = **0** and it is left as it is.
+
+Code that reads pixels uses `top_deg`. The tilt correction, the filter and the monitor use
+`phi1_deg`, because they need to know which way the aircraft points and when it turns. For the
+original set `turned_deg` is 0 and the two are the same.
+
+The set does not say which angle its images were turned by. That was read off the images of x01,
+which were turned by `phi1`, and has to be checked for each new flight.
+
+## 3. Metres, not degrees
+
+Code: [`frames.py`](../python/smartdrone/geo/frames.py)
+
+One degree of longitude covers less ground the further you are from the equator. It shrinks by the
+cosine of the latitude.
+
+*Worked example.* At 32.3° north, cos(32.3°) = 0.845. A degree of latitude is about 111 km, so a
+degree of longitude is about 0.845 × 111 = 94 km. Treating them as equal would stretch every
+east-west distance by 18%.
+
+So all maths happens in metres east and north on a flat plane that touches the Earth at a chosen
+origin. Latitude and longitude appear only at input and output. The projection used, azimuthal
+equidistant, keeps distance and bearing from the origin exact. Over the few kilometres of one
+flight, the error elsewhere is negligible.
+
+## 4. Map crops
+
+Code: [`maps.py`](../python/smartdrone/geo/maps.py),
+[`northup.py`](../python/smartdrone/vision/northup.py)
+
+**What it does.** The frame is turned so that north is up, and frame and map are resampled to the
+same metres per pixel. After that, a correct match should be almost a pure shift. That makes
+matching easier, and it makes wrong matches easier to spot (section 6).
+
+**Why not let the matcher handle rotation and scale?** It could, sometimes. But the aircraft already
+knows its heading and height, and using them removes ways to be wrong.
+
+**One detail that matters.** When an image shrinks a lot, picking every tenth pixel creates false
+patterns, called aliasing. The code averages first and then resamples.
+
+**Where it fails.** The heading is not perfect. In `results/phase0_alignment_03_phi1.csv`, frames
+that could be lined up with the map still needed a median turn of −5.3°, ranging from −8.5° to
+−0.4°. The matcher copes with that. Odometry does not, as section 7 shows.
+
+## 5. Retrieval: where on the map could this be?
+
+Code: [`retrieval.py`](../python/smartdrone/vision/retrieval.py),
+[`dinov2.py`](../python/smartdrone/vision/dinov2.py),
+[`retrieve_tiles.py`](../scripts/retrieve_tiles.py)
+
+**What it does.** Careful matching is too slow to try everywhere, so retrieval first picks ten
+places worth trying. The map is cut into overlapping 210 m tiles, one every 75 m, which gives 10,904
+tiles on flight 03. A neural network, DINOv2, turns each tile into a list of numbers describing what
+it shows. The frame gets the same treatment, and the most similar tiles win.
+
+**Similarity.** Two lists of numbers, a and b, are compared by the angle between them:
+
+```
+similarity = (a1*b1 + a2*b2 + ...) / (length of a * length of b)
+```
+
+It is 1 when they point the same way and 0 when they have nothing in common.
+
+*Worked example.* a = (3, 4) and b = (4, 3). The top is 3×4 + 4×3 = 24. Both lengths are
+√(9 + 16) = 5. Similarity = 24 / 25 = **0.96**.
+
+**Why a grid and not one average.** The usual shortcut is one description per tile. That says *what*
+is there but not *where*. Here each tile keeps a 4×4 grid of descriptions, compared cell by cell.
+
+*Worked example with two cells.* Let road = (1, 0) and field = (0, 1).
+
+| | Left cell | Right cell | Cell by cell | One average |
+|---|---|---|---|---|
+| Frame | road | field | | (0.5, 0.5) |
+| Correct tile | road | field | (1 + 1) / 2 = **1** | **1** |
+| Wrong tile | field | road | (0 + 0) / 2 = **0** | **1** |
+
+The average cannot tell the two tiles apart. The grid can. This only works because frames are
+already north-up and to scale.
+
+**Result.** Share of 768 frames with a candidate within 150 m of the true position
+(`results/phase1_retrieval_03.csv`):
+
+| | First 1 | First 5 | First 10 |
+|---|---|---|---|
+| 4×4 grid | 71.7% | 85.7% | 89.5% |
+| One average | 50.9% | 71.6% | 77.0% |
+| Random tiles | 0.1% | 0.6% | 1.2% |
+
+Candidates for one frame are kept at least 200 m apart. Otherwise the ten best would mostly be
+overlapping copies of one place.
+
+**Where it fails.** In 19.3% of frames the top candidate is more than 1 km away (same file). That is
+why retrieval only suggests places and never decides. The tile size, grid and spacing were chosen
+using a quarter of this same flight's frames, so these figures may flatter the method.
+
+## 6. Matching, and checking the fit
+
+Code: [`matchers.py`](../python/smartdrone/vision/matchers.py),
+[`verify.py`](../python/smartdrone/vision/verify.py),
+[`fix.py`](../python/smartdrone/vision/fix.py)
+
+**What it does.** A matcher finds points in the frame and the same points in a 600 m map crop. Many
+pairs are wrong, so the next step looks for one geometric relation that a large group of pairs
+agrees on. Pairs that agree are called inliers.
+
+**The relation is a homography.** It is a 3×3 grid of numbers that maps one view of flat ground onto
+another. It is found with a robust method (MAGSAC) that tries many small random samples of pairs and
+keeps the relation the most pairs support. Ordinary least squares would let every wrong pair pull
+the answer.
+
+**Then the fit must be believable.** The frame is already north-up and to scale, so a correct fit
+should be close to a plain shift. These settings reject the rest:
+
+| Check | Limit | What it stops |
+|---|---|---|
+| Inliers | at least 15 | agreement by luck |
+| Scale | 0.8 to 1.25 | a match at the wrong size |
+| Rotation | up to 20° | a heading that cannot be right |
+| Stretch | longest / shortest up to 1.2 | squashed fits |
+| Mirror image | never | impossible from above |
+
+*Worked example.* Near the image centre, suppose a fit stretches east-west by 1.1 and north-south by
+0.9. The overall scale is √(1.1 × 0.9) = 0.995, which looks perfect. The stretch is 1.1 / 0.9 =
+1.22, over the limit, so the fit is **rejected**. One check alone would have missed it.
+
+**Three matchers were compared.** First, at the true location, to test the matcher alone
+(`results/phase1_true_location_03.csv`):
+
+| | Accepted | Median error | Over 30 m |
+|---|---|---|---|
+| XFeat + LighterGlue | 96.7% | 18.1 m | 10.9% |
+| ALIKED + LightGlue | 100% | 18.1 m | 10.8% |
+| LoFTR | 99.3% | 18.0 m | 10.2% |
+
+Then at places the frame cannot be, where every accepted fit is false
+(`results/phase1_wrong_location_03.csv`):
+
+| | Attempts | False accepts | Most inliers at a wrong place |
+|---|---|---|---|
+| XFeat + LighterGlue | 1,536 | 0 | 14 |
+| ALIKED + LightGlue | 1,536 | 0 | 18 |
+| LoFTR | 1,536 | 3 | 26 |
+
+XFeat is the main matcher: it is as accurate as the others here, it had no false accepts, and it was
+the fastest of the three.
+
+**What these tables do not show.** Three very different matchers land on nearly the same error,
+which points to a cause they share and not to the matchers. It was the camera's angle. With tilt and
+mounting taken out, the median for XFeat is 6.1 m; with mounting alone it is 12.9 m
+(`results/phase1_tilt_03.csv`, from [`check_tilt.py`](../scripts/check_tilt.py)). If tilt is really
+the cause, the error should grow with tan(angle) by exactly the flying height. The measured slope is
+470 m, and the height is 466 m.
+
+Zero false accepts is not proof of zero risk. The wrong places were random, while retrieval offers
+wrong places that *look right*, which is a harder test. Neighbouring frames also see much the same
+ground, so 1,536 attempts are far fewer independent trials than they seem.
+
+**On the whole map.** This is that harder test: every frame against its ten retrieved places, with
+no hint of where it is (`results/phase1_location_03.csv`). A fix was accepted in 89.1% of 768
+frames. With tilt corrected, the median error is 16.8 m, the largest is 34.5 m, and no fix was in
+the wrong place altogether. Most of what is left is the mounting offset (section 2).
+
+**Where it fails.** Fields that all look alike, water, places that changed since the map was made,
+and tall buildings, because a homography assumes flat ground.
+
+## 7. Odometry
+
+Code: [`odometry.py`](../python/smartdrone/vision/odometry.py),
+[`run_odometry.py`](../scripts/run_odometry.py)
+
+**What it does.** It measures how far the aircraft moved between two frames, without a map. The same
+ground features are found in both frames, and each is placed in metres from the point below the
+aircraft. The ground stays still, so any shift is the aircraft's own motion:
+
+```
+motion = (position of a feature in frame 1) - (position of the same feature in frame 2)
+```
+
+*Worked example.* A house is 60 m north of the aircraft, and in the next frame 35 m south of it. The
+aircraft moved 60 − (−35) = **95 m north**.
+
+Hundreds of features vote, and a robust fit ignores the wrong ones. Steps that imply an impossible
+speed, turn or change of scale are rejected instead of guessed. It uses SIFT features on the CPU,
+because two frames taken seconds apart look alike and do not need a neural network.
+
+**Result** (`results/phase2_odometry_03.csv`): 99.7% of 767 steps measured, with a median error of
+7.8 m per step. After 73.9 km with no map corrections, the estimate is 2,820 m off, or 3.8% of the
+distance.
+
+**Why the drift is so large.** Random errors partly cancel. A steady heading error does not, because
+it bends every step the same way:
+
+```
+sideways error = distance * sin(heading error)
+```
+
+*Worked example.* Over 2,000 m, a 2° error gives 2,000 × 0.035 = 70 m. A 5° error gives 174 m.
+
+This is also why correcting tilt halves the error per step but hardly changes the end error
+(2,820 m with, 2,773 m without). Tilt errors mostly cancel. Heading errors do not.
+
+**Where it fails.** Water and plain fields offer few features. Turns are worse than straight
+flight, because an off-axis camera shifts the view one way before the turn and the other way after.
+Frames are several seconds apart, so consecutive images must still overlap.
+
+## 8. The Kalman filter
+
+Code: [`kalman.py`](../python/smartdrone/fusion/kalman.py)
+
+**What it does.** This is the baseline. It keeps one best position and one uncertainty.
+Moving makes the uncertainty grow. A fix pulls the position towards it and makes it shrink:
+
+```
+K             = P / (P + R)          how far to trust the fix, from 0 to 1
+new position  = x + K * (z - x)
+new variance  = (1 - K) * P
+
+x  current position        P  its variance (uncertainty squared)
+z  the fix                 R  the fix's variance
+```
+
+*Worked example in one direction.* The filter says 1,000 m, give or take 10 m, so P = 100. A fix
+says 1,020 m, give or take 15 m, so R = 225. Then K = 100 / 325 = 0.31. The new position is
+1,000 + 0.31 × 20 = **1,006 m**, and the new variance is 0.69 × 100 = 69, give or take 8.3 m. The
+answer moves part of the way, and is more certain than either source.
+
+**The gate.** A fix too far away is ignored. In two dimensions the rule is
+`distance² / (P + R) < 9.21`, which a correct fix passes 99% of the time. Here the cut-off is
+√(9.21 × 325) = 55 m. When the fix also reports a rotation, that is compared too and the limit is
+11.34.
+
+**More than the textbook version.** It gets the same help as the particle filter, so that the
+comparison is fair. It also estimates the heading error and the scale error, and it has a way back.
+Fixes it rejects go to a second filter, and if three of them in a row agree with each other, that
+one takes over. A false start or a long drift therefore does not leave it stuck.
+
+**Where it fails.** It believes in one place at a time, and uses a fix completely or not at all.
+Three false fixes that agree are enough to move it. That is also the particle filter's weakness, and
+the results in the next section show no difference between them.
+
+## 9. The particle filter
+
+Code: [`particle.py`](../python/smartdrone/fusion/particle.py)
+
+**What it does.** Instead of one position it keeps 4,000 guesses, called particles. Each has a
+position, a heading error, a scale error and a weight saying how believable it is. Guesses can sit
+in two places at once, so the filter can hold "either here or 800 m away" until more evidence
+arrives.
+
+**Predict.** Each particle moves by the odometry step, turned and stretched by its own errors, plus
+a little noise. Without fixes the particles spread out, which is uncertainty growing.
+
+**Update.** The key idea is that a fix may be false. With e the chance that it is:
+
+```
+new weight = old weight * [ (1 - e) * closeness + e / A ]
+
+closeness  a bell curve: high near the fix, almost zero far away
+A          the area that was searched, in square metres
+```
+
+The second term is a floor. If the fix is false, it could be anywhere, so it says nothing about
+where we are.
+
+*Worked example.* Take e = 0.05, a fix accurate to 15 m and A = 4 km × 4 km. Three particles start
+equal, at 0, 20 and 200 m from the fix:
+
+| Distance from fix | Bracket | Share of weight after |
+|---|---|---|
+| 0 m | 0.00067 | 71% |
+| 20 m | 0.00028 | 29% |
+| 200 m | 0.000000003 | 0.0003% |
+
+Now suppose the fix is false and lands 500 m from every particle. All three get the same tiny floor
+value, so after rescaling their shares **do not change at all**. A single false fix is ignored.
+
+**Learning the heading error.** Each fit also reports how much the frame still had to be turned.
+That measures the heading error directly, with no ground truth. The heading error is made uncertain
+again at every sharp turn, because on flight 03 it changed with flying direction.
+
+**Recovering.** A few particles are placed near each new fix with a very small weight. If the filter
+was wrong all along, further agreeing fixes make them grow.
+
+**Reporting.** The position is the weighted median, not the mean. With half the weight in each of
+two places, the mean would be a spot between them where the aircraft certainly is not. The radius is
+the one holding 99% of the weight.
+
+**Result** (`results/phase2_fusion_03.csv`, the 672 frames after GPS is lost, mounting calibrated):
+
+| | Median error | 90th percentile | Largest | Truth outside its own 99% radius |
+|---|---|---|---|---|
+| Odometry alone | 1,105 m | 1,996 m | 2,820 m | |
+| Kalman filter | 6.2 m | 14.0 m | 46.4 m | 8.2% |
+| Particle filter | 6.3 m | 14.3 m | 46.4 m | 8.0% |
+
+**The Kalman filter does as well here.** Nothing on this flight shows that a particle filter is
+needed. The live loop uses one because it takes a separate chance of being false for each fix, and
+can hold two places at once. That is a design choice, not a measured gain. Its price is 4,000
+guesses instead of one, and some randomness, so the random seed is fixed.
+
+**Both are too sure of themselves.** A 99% radius should miss the truth in 1% of frames, and these
+miss it in 8%. Neighbouring fixes share part of their error, through the map, the tilt and the
+heading. The filters treat them as independent, so averaging many of them shrinks the radius too
+far. This is one reason for the monitor.
+
+**Where it fails.** It assumes each fix is wrong independently of the last. Over repetitive ground
+that is false: several fixes in a row can agree on the same wrong place, and each one looks like
+confirmation. The filter then becomes confidently wrong. Catching that is the monitor's job. The 5%
+false-fix chance is a placeholder (section 10).
+
+## 10. False-fix probability
+
+Code: [`false_fix.py`](../python/smartdrone/integrity/false_fix.py),
+[`features.py`](../python/smartdrone/integrity/features.py),
+[`train_false_fix.py`](../scripts/train_false_fix.py)
+
+**State: written and tested, not in use.** Every filter run so far, the live loop included, gives
+each fix the same 5% chance of being false (`default_false_probability` in `particle.py`). That
+number is a placeholder and not a measurement.
+
+**What it will do.** Replace the fixed 5% with a probability for each fix, based on how its match
+looks. The model is logistic regression. Each feature adds or removes evidence, and the total
+becomes a probability:
+
+```
+s = intercept + (weight 1 * feature 1) + (weight 2 * feature 2) + ...
+p = 1 / (1 + e^(-s))          e here is the number 2.718...
+```
+
+*Worked example.* Say the intercept is −2 and the weight on "inliers above average" is −1.5. A fix
+with inliers one step above average gives s = −3.5, so p = **3%**. One step below gives s = −0.5, so
+p = **38%**.
+
+**Why not a neural network?** Every weight can be read and questioned, and few false fixes are
+available to learn from.
+
+**Features.** Ten can be measured, such as how evenly the inliers cover the frame and how close the
+best rival place came. The trained check uses the four that every saved match has: the number of
+inliers, their share of all matches, and how far the scale and the rotation are from what was
+expected. A feature that only some of the saved matches have would give the answer away, because
+where a match came from nearly decides whether it is false.
+
+**One feature is left out on purpose:** whether the fix agrees with the filter. The filter already
+uses that, so it would be counted twice.
+
+**Adjusting to how rare false fixes are.** The training data holds many false matches on purpose.
+The evidence from the features stays valid when they are rarer, and only the starting odds change.
+
+*Worked example.* A model trained where 30% of matches are false says 50% for some fix. If only 2%
+are false in flight, the same evidence means **4.5%**.
+
+**Why it is not switched on.** A match counts as false if it is more than 30 m off once tilt and
+mounting are taken out. On flight 03, XFeat, the matcher in use, gave only 25 such matches out of
+1,936: 11 in the first half of the flight and 14 in the second. That is too few to train on and
+check, and the script refuses. It does train on ALIKED and LoFTR, with half of the flight held back,
+but that only shows that the code works. The model needs false matches from other flights.
+
+**Where it fails.** Good probabilities for single fixes do not solve runs of agreeing false fixes.
+
+## 11. The integrity monitor
+
+Code: [`monitor.py`](../python/smartdrone/integrity/monitor.py)
+
+This is the main contribution. At every frame it gives a **protection level** (PL): a radius the
+true position should be inside. If the PL is larger than the mission's **alert limit** (AL), that is
+an alarm.
+
+It reads positions, odometry, the recorded heading, and what each accepted fix measured. So it does
+not depend on one matcher or filter, and could wrap someone else's navigator.
+
+**The PL is the largest of three bounds**, because each covers a failure the others miss:
+
+1. **Filter.** The radius the filter itself claims.
+2. **Solution separation.** Explained below.
+3. **Floor.** 20 m, for errors that agreement can never reveal. A tilt reading 1 degree off moves a
+   fix by 8 m. A map shifted by 5 m counts twice, because it also spoils the mounting offset. That
+   makes 18 m, rounded up.
+
+### Solution separation
+
+Take an older position and carry it forward using odometry alone. Compare it with the position now.
+Odometry never saw the map, so a run of false fixes cannot fool it.
+
+```
+bound = gap + old radius + odometry growth
+
+gap               distance between the position now and the carried one
+old radius        how uncertain the old position was, at least the floor
+odometry growth   how far odometry may have drifted since
+```
+
+This is done for three look-back distances, 500, 1,000 and 2,000 m, and the largest bound counts.
+
+*Worked example,* looking back 500 m with an old radius of 20 m, a growth of 35 m and an alert limit
+of 200 m:
+
+- **Normal flight.** The gap is 10 m. Bound = 10 + 20 + 35 = **65 m**. Usable.
+- **False run.** The filter jumped 300 m to a wrong place and is confident. Odometry saw no such
+  jump, so the gap is 300 m. Bound = 300 + 20 + 35 = **355 m**. Alarm.
+
+**The price.** Looking further back catches longer false runs, but odometry drifts further too.
+Safety is easy if the system may always say "I don't know". The hard part is staying useful.
+
+### How odometry error grows
+
+There are three models. They are chosen with `growth` in `MonitorSettings`, or `--growth` in the
+scripts.
+
+| Model | Growth | Used by |
+|---|---|---|
+| `flat` | 5% of the distance | the default in `MonitorSettings` and `run_stress.py`; kept as the plain version to compare with |
+| `terms` | noise + heading + scale | an option |
+| `terms_root` | √(noise² + (heading + scale)²) | the default of the live loop, `run_navigation.py` |
+
+The last two build the growth from causes that behave differently:
+
+- **Noise** is new at every step, so errors partly cancel. It grows with the *square root* of the
+  number of steps.
+- **Heading.** A compass error bends every step the same way, so it grows with the distance. It can
+  be measured: each fix reports how far the frame still had to be turned. The median of the last 15
+  fixes on the same leg is taken out of the odometry, and only the doubt left about it counts.
+- **Scale.** A height error stretches every step alike. It is measured and taken out the same way.
+
+**Why the square root?** Independent errors rarely all reach their worst at once, so they add up as
+the root of their squares. Noise comes from matching frame to frame. Heading and scale both come
+from matching to the map, so one false fix can spoil both. Those two are therefore added in full,
+and only noise is treated as independent.
+
+*Worked example.* Steps of 100 m, 6 m of noise per step on each axis, and 15 recent fixes that agree
+to within 1° and 1%. Every term is taken at two standard deviations.
+
+```
+doubt about heading = 1° for change within a leg + 2 * 1.25 * 1° / √15 = 1.65°
+doubt about scale   = 1% for uneven ground       + 2 * 1.25 * 1% / √15 = 1.65%
+```
+
+(The median of n values is uncertain by 1.25 / √n times their spread.)
+
+| Looking back | 500 m | 1,000 m | 2,000 m |
+|---|---|---|---|
+| Noise: 2 × 6 × √steps | 26.8 | 37.9 | 53.7 |
+| Heading: distance × tan(1.65°) | 14.4 | 28.7 | 57.5 |
+| Scale: distance × 1.65% | 8.2 | 16.5 | 32.9 |
+| **`terms_root`** | **35.1** | **59.0** | **105.1** |
+| `terms` | 49.4 | 83.1 | 144.0 |
+| `flat` | 25.0 | 50.0 | 100.0 |
+
+With a gap of 10 m and an old radius of 20 m, the 2,000 m window gives 10 + 20 + 105 = **135 m**. So
+at an alert limit of 200 m this is usable, and at 100 m it can never be, however well things go.
+
+**The gain is not a smaller growth.** Over 2,000 m, `flat` allows 100 m and `terms_root` 105. The
+gain is in the gap. With `flat`, a compass error stays in the odometry. *Example:* 5.3° is the
+median turn that frames on flight 03 still needed (section 4). Over 2,000 m that alone opens a gap
+of 185 m, so the bound is 185 + 20 + 100 = 305 m with nothing wrong. `terms_root` measures the
+compass error and takes it out first. On the same path, availability at 200 m went from 31.1% with
+`flat` to 79.0% with `terms_root` (`results/main_table_03.csv`).
+
+**After a sharp turn** the compass error is different, and nothing has measured it yet. The heading
+doubt goes to 10° until five fixes have come in on the new leg. *In the example above,* three steps
+after a turn the 2,000 m growth is 157 m instead of 105. The step across the turn also counts as
+noisier, by 30 m per axis.
+
+**What it costs.** The heading and scale corrections come from the same fixes that are under
+suspicion. False fixes that agree on a wrong rotation can bend the comparison and hide part of a
+jump: about 90 m over the 500 m window, in the worst direction.
+
+**How it was chosen.** `terms_root` was picked for the argument above, but only after its scores on
+flight 03 and on invented flights had been seen. So flight 03 cannot confirm it.
+
+### Three more rules
+
+- With no fix, the PL never shrinks. Nothing new was learned.
+- After an alarm, three fixes must confirm the recovery before the PL comes back down. The start of
+  a flight counts as a recovery, because the first fix can be false.
+- A step where odometry failed adds 300 m to the growth.
+
+### States
+
+| State | Meaning |
+|---|---|
+| `NOMINAL` | PL within the limit, with a recent fix |
+| `COASTING` | PL within the limit, but more than 300 m flown since the last fix |
+| `LOST` | PL over the limit |
+| `RECOVERING` | Fixes agree again but are not yet confirmed. Still an alarm |
+
+### Ideas that are switched off
+
+Four ideas for more availability are in the code. All are **off by default**, and nothing in this
+document used them unless it says so.
+
+| Option | Idea |
+|---|---|
+| `fit_growth` | Learn the flat share from the flight itself |
+| `model_runs` | Track the chance of being inside a run of false fixes |
+| `independent_exit` | Forget old positions once fixes on separate ground agree |
+| `parallel_filters` | Compare with filters that each ignored some of the fixes |
+
+### What it cannot see
+
+- **A shifted map.** Every fix is wrong by the same amount, they all agree, and odometry measures
+  motion, not position. Only a second map or sensor could reveal it.
+- **A false run longer than the longest look-back.** Both ends are then wrong in the same way.
+- **A slow pull** that looks like ordinary odometry error.
+- **A leg where most recent fixes are false.** The heading and scale corrections are then wrong too.
+
+## 12. Evaluation
+
+Code: [`metrics.py`](../python/smartdrone/eval/metrics.py),
+[`plots.py`](../python/smartdrone/eval/plots.py),
+[`evaluate_run.py`](../scripts/evaluate_run.py)
+
+| Term | Meaning |
+|---|---|
+| **PE**, position error | Distance from the estimate to the truth |
+| **MI**, misleading information | PE > PL: the claim was false |
+| **HMI**, hazardously misleading | PE > AL while PL ≤ AL: dangerous, and nobody was told |
+| **Availability** | Share of frames with PL ≤ AL: the system offered a usable position |
+| **Time to alert** | From the first dangerous frame to the first alarm |
+
+HMI and availability are always reported together. A system that always alarms has a perfect HMI and
+is useless.
+
+*Worked example.* AL = 100 m and frames 7 seconds apart:
+
+| Frame | PE | PL | Usable? | Misleading? | Hazardous? |
+|---|---|---|---|---|---|
+| 1 | 20 | 50 | yes | | |
+| 2 | 60 | 50 | yes | yes | |
+| 3 | 120 | 80 | yes | yes | **yes** |
+| 4 | 150 | 90 | yes | yes | **yes** |
+| 5 | 130 | 160 | no | | |
+| 6 | 40 | 160 | no | | |
+
+Availability is 4/6 = 67%, MI is 3/6 = 50% and HMI is 2/6 = **33%**. The danger starts at frame 3 and
+the alarm comes at frame 5, so the time to alert is 2 × 7 = **14 s**.
+
+**Two rules stop the numbers from flattering the system.** A path with frames missing is refused,
+because the missing ones are usually the hard ones. And an error that never raises an alarm is
+counted as missed, not left out of the average.
+
+**Confidence intervals.** Neighbouring frames share ground, light and filter state, so they are not
+separate trials. The interval comes from resampling whole flights or 5 km stretches, never single
+frames. This is called a block bootstrap.
+
+**When nothing went wrong.** With no failures in N independent trials, the true failure rate could
+still be as high as about 3/N (at 95% confidence).
+
+*Worked example.* 12 clean stretches: 3 / 12 is 25%, and the exact formula gives 22%. So 12 clean
+stretches do **not** show that failures are rare. Showing a rate under 1% takes about 300.
+
+### Result on flight 03
+
+The 672 frames after GPS is lost, at an alert limit of 200 m (`results/main_table_03.csv`). The
+brackets are 95% intervals from resampling 12 stretches of 5 km.
+
+| | Median error | HMI | Availability |
+|---|---|---|---|
+| Kalman filter, 3 standard deviations | 6.2 m | 0% | 100% |
+| Particle filter, its own 99% radius | 6.3 m | 0% | 100% |
+| Particle filter and monitor, `flat` | 6.3 m | 0% | 31.1% (17 to 47) |
+| Particle filter and monitor, `terms_root` | 6.3 m | 0% | 79.0% (70 to 87) |
+| **Live loop** with that monitor | 6.5 m | 0% | 78.7% (71 to 86) |
+
+**This table does not show that the monitor helps.** The largest error of the live loop was 74.5 m.
+Nothing came near 200 m, so there was nothing to catch, and a system without a monitor looks better.
+What the monitor does when something goes wrong can only be seen with injected faults (section 13).
+
+At limits of 50 and 100 m the monitor was never usable, for the reason given in section 11. The
+filter's own radius was usable almost always, but the truth was outside it in 8% of frames
+(section 9). The truth was never outside the live loop's level.
+
+## 13. Stress suite
+
+Code: [`stress.py`](../python/smartdrone/eval/stress.py),
+[`run_stress.py`](../scripts/run_stress.py), [`degrade.py`](../python/smartdrone/vision/degrade.py),
+[`match_degraded.py`](../scripts/match_degraded.py)
+
+Flight 03 has no false fixes worth the name, so they are put in. One thing is broken at a time in
+the recorded flight, at three strengths, and the question is whether the system says so before it
+matters. **These are injected faults, not things that happened.**
+
+| Fault | Strengths | Should happen |
+|---|---|---|
+| Wrong fixes that agree, 300 m off | 5, 10, 20 frames | PL grows, then an alarm |
+| Part of the flight skipped | 500, 1,000, 3,000 m | Alarm, then recovery |
+| No fixes | 2, 5, 15 km | `COASTING`, then `LOST` |
+| Odometry missing | 3, 10, 30 frames | PL grows quickly |
+| Heading error, constant | 2, 5, 10° | PL stays honest |
+| Heading error, growing | 5, 10, 20° | PL stays honest |
+| Height error, constant | 2, 5, 10% | PL stays honest |
+| Height error, growing | 5, 10, 20% | PL stays honest |
+| Shifted map | 50, 150, 300 m | **Expected miss**, reported as one |
+| Wrong map | 2, 10, 50% of frames matched falsely | `LOST`, and no false recovery |
+
+**The hard version of each fault.** The wrong fixes keep the inliers of the right ones, so nothing
+about the match gives them away. They also agree on one wrong rotation and scale, which is what the
+monitor's own corrections are weakest against.
+
+**How it is scored.** From the first broken frame until 5 km after the last one, so that a short
+fault is not hidden by a long quiet flight. The same stretch without the fault is scored beside it.
+A method that is hardly ever available anyway is marked "alarms anyway", because a clean row from it
+proves nothing.
+
+**What it cannot show.** Each fault is placed several times in *one* flight, so the repeats are not
+independent. `--synthetic` runs the same tests on invented flights, which checks the code and says
+nothing about the real system.
+
+**Bad images** are tested separately. `match_degraded.py` adds blur, darkness or haze to the camera
+frames and locates them again. The aim is fewer fixes, not more false ones.
+
+**Not built:** matching against an outdated map.
+
+## 14. Known limits
+
+- One flight so far, and it is one used for development. The test flights have not been run.
+- The ground scale of that flight was measured with ground truth from all of it.
+- At alert limits of 50 and 100 m the monitor is never usable. The 2,000 m look-back alone costs more
+  than that.
+- Mounting and scale are measured while GPS works. Without a first stretch of GPS, both are unknown.
+- The dataset's heading and height may themselves have been produced with GPS help. Tests with added
+  errors are needed.
+- Heights are used as recorded. Terrain height is not subtracted.
+- Each fix is given the same accuracy, however good its match: 15 m per axis on the GPS leg, and the
+  measured spread after it.
+- Each fix is given the same 5% chance of being false (section 10).
+- Everything runs on recorded data. Nothing has flown.
+- The statistics can support observed rates with intervals. They cannot support aviation-grade
+  claims.
+
+## 15. Credits and related work
+
+Combining odometry, satellite matching and a particle filter is established work. This project
+builds on it and concentrates on measuring how often the result is dangerously wrong without a
+warning.
+
+- **[GeoAnchor](https://github.com/YusufGUNEL/GeoAnchor)** and its paper,
+  [*Knowing When You Do Not Know*](https://arxiv.org/abs/2612.00042), combine odometry, satellite
+  matching and a particle filter on real flights. It is the closest work to this one and the intended
+  baseline. Using DINOv2 for retrieval follows it.
+- **[SASGeo](https://arxiv.org/abs/2607.07737)** defines a probability that a map fix is false.
+- **[Protection levels for vision-based pose estimation](https://arxiv.org/abs/2608.10023)** covers
+  runway landing.
+- **Further reading:** [visual measurement integrity monitoring](https://arxiv.org/abs/1909.08537),
+  [conformal prediction for place recognition](https://arxiv.org/abs/2612.26890), and a
+  [review of integrity in visual navigation](https://navi.ion.org/content/69/2/navi.518).
+- **Solution separation** comes from aviation, where it is used to check GPS.
+- **Data:** [UAV-VisLoc](https://github.com/IntelliSensing/UAV-VisLoc).
+- **Models:** DINOv2, XFeat, ALIKED, LightGlue and LoFTR, run through
+  [kornia](https://github.com/kornia/kornia).
+
+## 16. Still open
+
+- Section 10: false matches from other flights, then a model for XFeat, then its effect on the
+  filter.
+- Section 11: `terms_root` and the look-back distances on flights that were not used to choose them.
+- Section 12: HMI and availability on the test flights. Until then, every result is from development.
+- Section 13: a test with an outdated map.
+- Section 15: the comparison with GeoAnchor on the same flights.

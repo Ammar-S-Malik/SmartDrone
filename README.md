@@ -6,7 +6,20 @@ badly wrong with high confidence. This project builds an **integrity monitor** f
 every frame it reports a radius the true position should be inside, and it aims to raise an
 alarm before the position becomes dangerously wrong.
 
-**Status:** data loading and alignment checks. There are no navigation results yet.
+**Status:** the whole loop runs on recorded flights, and has been tried on two development flights.
+Scored from the frame where GPS is lost, with an alert limit of 200 m:
+
+| | Flight 03 | Flight 01, harder ground |
+|---|---|---|
+| Median position error | 6.5 m | 20.0 m |
+| Frames where the monitor allows the position to be used | 78.7% | 0.9% |
+| Frames over the limit without an alarm | 0% | 0% |
+
+These are not test results. The system was tuned on flight 03, and that flight's image scale was
+measured with true positions from all of it. At a limit of 100 m the monitor allows no frame on
+either flight. The test flights have not been run, so whether the monitor helps on new flights is
+still open. The [write-up](docs/writeup.md) has the details and the weaknesses, and the
+[design document](docs/design.md) explains each part.
 
 ## Setup
 

@@ -1,0 +1,5 @@
+flight,frames,gps_frames,navigated,wrong_fixes_put_in,why_not
+x05,473,40,True,True,
+x06,252,37,True,True,
+x08,1033,115,False,False,no scale that 3 of 100 frames agree on
+x10,144,18,False,False,no scale that 3 of 18 frames agree on

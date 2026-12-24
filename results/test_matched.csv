@@ -1,0 +1,19 @@
+case,alert_limit_m,baseline,flights,availability_pct,verdict,monitor_hmi_pct,baseline_hmi_pct,difference_pct,low_pct,high_pct
+as flown,50,"Kalman filter, 3 sigma",4,0,FAILS: the monitor is never available,,,,,
+as flown,50,"Particle filter, constant 50 m",4,0,FAILS: the monitor is never available,,,,,
+as flown,50,"Particle filter, own 99% radius",4,0,FAILS: the monitor is never available,,,,,
+as flown,100,"Kalman filter, 3 sigma",4,3.605,no difference shown,0,0,0,0,0
+as flown,100,"Particle filter, constant 50 m",4,3.605,no difference shown,0,0.4061,0.4061,0,1.209
+as flown,100,"Particle filter, own 99% radius",4,3.605,no difference shown,0,0,0,0,0
+as flown,200,"Kalman filter, 3 sigma",4,14.3,FAILS: more hazardous frames than the baseline,0.0591,0,-0.0591,-0.1982,0
+as flown,200,"Particle filter, constant 50 m",4,14.3,no difference shown,0.0591,0.4194,0.3603,0,1.109
+as flown,200,"Particle filter, own 99% radius",4,14.3,FAILS: more hazardous frames than the baseline,0.0591,0,-0.0591,-0.1982,0
+wrong fixes put in,50,"Kalman filter, 3 sigma",2,0,FAILS: the monitor is never available,,,,,
+wrong fixes put in,50,"Particle filter, constant 50 m",2,0,FAILS: the monitor is never available,,,,,
+wrong fixes put in,50,"Particle filter, own 99% radius",2,0,FAILS: the monitor is never available,,,,,
+wrong fixes put in,100,"Kalman filter, 3 sigma",2,2.858,no difference shown,0.02683,0.3622,0.3354,0,0.7038
+wrong fixes put in,100,"Particle filter, constant 50 m",2,2.858,better than the baseline,0.02683,0.9185,0.8917,0.6838,1.081
+wrong fixes put in,100,"Particle filter, own 99% radius",2,2.858,no difference shown,0.02683,1.194,1.167,0,2.449
+wrong fixes put in,200,"Kalman filter, 3 sigma",2,20.39,no difference shown,1.113,4.105,2.992,-0.5382,6.869
+wrong fixes put in,200,"Particle filter, constant 50 m",2,20.39,better than the baseline,1.113,5.19,4.076,2.572,5.446
+wrong fixes put in,200,"Particle filter, own 99% radius",2,20.39,no difference shown,1.113,4.387,3.273,-0.5382,7.461

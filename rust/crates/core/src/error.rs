@@ -19,6 +19,10 @@ pub enum Error {
     NoWindow,
     #[error("a leg can remember between 1 and {0} fixes")]
     LegMemory(usize),
+    #[error("the usual change of scale can be learned from 1 to {0} steps")]
+    ZoomMemory(usize),
+    #[error("the scale can be carried on from 1 to {0} matches")]
+    ZoomFixes(usize),
     #[error("growth by terms needs the recorded heading at every step")]
     NoHeading,
 

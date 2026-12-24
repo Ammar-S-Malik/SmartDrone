@@ -39,7 +39,7 @@ struct Args {
     #[arg(long, default_value_t = 200.0)]
     alert_limit: f64,
     /// How the monitor takes odometry error to grow
-    #[arg(long, value_enum, default_value_t = Drift::TermsRoot)]
+    #[arg(long, value_enum, default_value_t = Drift::TermsGround)]
     growth: Drift,
     #[arg(long, default_value_t = 0)]
     seed: u64,
@@ -65,6 +65,7 @@ enum Drift {
     Flat,
     Terms,
     TermsRoot,
+    TermsGround,
 }
 
 /// Either filter behind one step().
@@ -119,6 +120,7 @@ fn fly(args: &Args, records: &[Record], origin: &LocalFrame) -> Outcome<Vec<Row>
         Drift::Flat => Growth::Flat,
         Drift::Terms => Growth::Terms,
         Drift::TermsRoot => Growth::TermsRoot,
+        Drift::TermsGround => Growth::TermsGround,
     };
     let alert_limit_m = args.alert_limit;
     let mut monitor =
@@ -146,6 +148,7 @@ fn fly(args: &Args, records: &[Record], origin: &LocalFrame) -> Outcome<Vec<Row>
             variance: Some([moved.cov[0], moved.cov[2]]),
             rotation_deg: fix.and_then(|fix| fix.quality.rotation_deg),
             scale: fix.and_then(|fix| fix.quality.scale),
+            zoom: record.odom.zoom,
         })?;
         let step_us = began.elapsed().as_secs_f64() * 1e6;
         let place = estimate.map(|e| origin.to_latlon(e.position[0], e.position[1])).transpose()?;

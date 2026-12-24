@@ -38,6 +38,7 @@ fn record(noise: &mut Noise, frame: u64) -> Record {
             dn: number(noise, 0.0),
             cov: [number(noise, 9.0), number(noise, 0.0), number(noise, 9.0)],
             ok: noise.uniform() < 0.9,
+            zoom: (noise.uniform() < 0.8).then(|| number(noise, 1.0)),
         },
         fix: (noise.uniform() < 0.8).then_some(fix),
         agl: None,
@@ -52,7 +53,8 @@ fn nonsense_never_crashes_and_is_never_a_position() {
         let settings = ParticleSettings { count: 50, ..ParticleSettings::default() };
         let mut particle = ParticleFilter::new(1.6e7, settings, Noise::new(seed)).unwrap();
         let mut kalman = KalmanFilter::new(KalmanSettings::default());
-        let mut monitors = [Growth::Flat, Growth::Terms, Growth::TermsRoot].map(|growth| {
+        let all = [Growth::Flat, Growth::Terms, Growth::TermsRoot, Growth::TermsGround];
+        let mut monitors = all.map(|growth| {
             Monitor::new(MonitorSettings { growth, ..MonitorSettings::default() }).unwrap()
         });
         for frame in 0..300 {
@@ -72,6 +74,7 @@ fn nonsense_never_crashes_and_is_never_a_position() {
                     variance: Some([seen.odom.cov[0], seen.odom.cov[2]]),
                     rotation_deg: seen.fix.and_then(|fix| fix.quality.rotation_deg),
                     scale: seen.fix.and_then(|fix| fix.quality.scale),
+                    zoom: seen.odom.zoom,
                 });
                 // Growth by terms refuses a frame without a heading, and nothing else.
                 if let Ok(report) = report {

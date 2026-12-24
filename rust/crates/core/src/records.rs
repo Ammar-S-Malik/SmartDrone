@@ -21,6 +21,8 @@ pub struct Odometry {
     pub dn: f64,
     pub cov: Cov,
     pub ok: bool,
+    #[serde(default)] // records from before the monitor read it do not have it
+    pub zoom: Option<f64>, // change of scale between the two frames, see odometry.py
 }
 
 /// What the matcher said about a fix. scale and rotation_deg are what the fit still had to do to

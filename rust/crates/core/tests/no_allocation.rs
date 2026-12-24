@@ -45,7 +45,7 @@ fn record(frame: u64) -> Record {
         flight: String::new(),
         frame,
         t: 7.0 * frame as f64,
-        odom: Odometry { de: 0.0, dn, cov: [9.0, 0.0, 9.0], ok: frame % 50 != 7 },
+        odom: Odometry { de: 0.0, dn, cov: [9.0, 0.0, 9.0], ok: frame % 50 != 7, zoom: Some(0.99) },
         fix: (!frame.is_multiple_of(3)).then_some(fix),
         agl: None,
         heading_deg: Some(if up { 0.0 } else { 180.0 }),
@@ -58,7 +58,7 @@ fn a_frame_asks_for_no_memory() {
     let settings = ParticleSettings { count: 500, ..ParticleSettings::default() };
     let mut particle = ParticleFilter::new(1.6e7, settings, Noise::new(0)).unwrap();
     let mut kalman = KalmanFilter::new(KalmanSettings::default());
-    let growth = Growth::TermsRoot;
+    let growth = Growth::TermsGround;
     let mut monitor = Monitor::new(MonitorSettings { growth, ..Default::default() }).unwrap();
 
     let before = REQUESTS.load(Ordering::Relaxed);
@@ -76,6 +76,7 @@ fn a_frame_asks_for_no_memory() {
             variance: Some([seen.odom.cov[0], seen.odom.cov[2]]),
             rotation_deg: quality.rotation_deg,
             scale: quality.scale,
+            zoom: seen.odom.zoom,
         });
         black_box(report).unwrap();
     }

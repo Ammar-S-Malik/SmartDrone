@@ -327,6 +327,7 @@ fn judge(input: &Value) -> Result<Value, Error> {
             variance: read(&frame["variance"]),
             rotation_deg: read(&frame["rotation_deg"]),
             scale: read(&frame["scale"]),
+            zoom: read(&frame["zoom"]),
         })?;
         rows.push(json!({
             "frame": frame["frame"],

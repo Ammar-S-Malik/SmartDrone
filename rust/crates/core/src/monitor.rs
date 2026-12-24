@@ -28,8 +28,11 @@ use serde::Deserialize;
 use std::collections::VecDeque;
 use std::fmt;
 
-/// The most values a Recent can hold. A fixed size keeps it out of the heap.
+/// The most fixes a leg can remember. A fixed size keeps the list out of the heap.
 const MOST: usize = 32;
+/// The same for the changes of scale between frames, and for the matches they are counted from.
+const MOST_ZOOMS: usize = 64;
+const MOST_MATCHES: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -60,6 +63,8 @@ pub enum Growth {
     Terms,
     /// The same terms, but independent ones, and ones at right angles, as the root of squares.
     TermsRoot,
+    /// TermsRoot, plus an eye on ground that rises where the map does not match (see Ground).
+    TermsGround,
 }
 
 // An unknown name is an error, so a file that asks for an idea that is not here is refused
@@ -91,6 +96,14 @@ pub struct MonitorSettings {
     pub scale_wander: f64, // the ground rising or falling under the aircraft
     pub scale_sigma: f64,  // least spread of one measurement
     pub scale_limit: f64,  // a larger error is more likely a fault, so it is not corrected
+
+    // TermsGround: the change of scale between two frames in a row.
+    pub zoom_memory: usize, // how many changes the usual one is the median of
+    pub zoom_fewest: usize,
+    pub zoom_sigma: f64,   // least spread of one change
+    pub zoom_shared: f64,  // the part of the error that does not cancel from step to step
+    pub zoom_missing: f64, // doubt for a step that shows no change
+    pub zoom_fixes: usize, // matches whose scale is carried on; the median survives a false one
 }
 
 impl Default for MonitorSettings {
@@ -118,6 +131,12 @@ impl Default for MonitorSettings {
             scale_wander: 0.01,
             scale_sigma: 0.01,
             scale_limit: 0.05,
+            zoom_memory: 60,
+            zoom_fewest: 15,
+            zoom_sigma: 0.001,
+            zoom_shared: 0.1,
+            zoom_missing: 0.01,
+            zoom_fixes: 3,
         }
     }
 }
@@ -165,6 +184,7 @@ pub struct Observation {
     pub variance: Option<[f64; 2]>, // (east, north) noise of this step, or of the guess
     pub rotation_deg: Option<f64>,  // true heading = heading_deg + rotation_deg
     pub scale: Option<f64>,         // true motion = scale * odometry
+    pub zoom: Option<f64>,          // change of scale that odometry saw since the last frame
 }
 
 /// A past position, with the odometry totals at that moment.
@@ -178,19 +198,20 @@ struct Anchor {
     variance: f64,   // sum of the steps' variances so far, per axis, guessed steps included
     guessed: f64,    // the part of it that comes from guessed steps
     leg: usize,
+    strayed: f64, // TermsGround: error so far from ground that rose or fell
 }
 
-/// The last few values, in a list of fixed size. A new one replaces the oldest.
+/// The last few values, in a list of fixed size N. A new one replaces the oldest.
 #[derive(Debug, Clone, Copy)]
-struct Recent {
-    values: [f64; MOST],
+struct Recent<const N: usize> {
+    values: [f64; N],
     seen: usize, // how many were ever added
     memory: usize,
 }
 
-impl Recent {
-    fn new(memory: usize) -> Recent {
-        Recent { values: [0.0; MOST], seen: 0, memory }
+impl<const N: usize> Recent<N> {
+    fn new(memory: usize) -> Recent<N> {
+        Recent { values: [0.0; N], seen: 0, memory }
     }
 
     fn add(&mut self, value: f64) {
@@ -229,7 +250,7 @@ impl Recent {
 struct Leg {
     heading_deg: f64,
     start: [f64; 2], // sum of odometry steps before this leg
-    rotations: Recent,
+    rotations: Recent<MOST>,
 }
 
 impl Leg {
@@ -254,6 +275,111 @@ impl Leg {
     }
 }
 
+/// Changes of scale since the start, as logarithms, so that they add up.
+#[derive(Debug, Clone, Copy, Default)]
+struct Zooms {
+    sum: f64,
+    seen: u32,
+    unseen: u32, // steps that showed no change
+}
+
+impl Zooms {
+    /// (with one more step, its own change). Across a turn the camera's own tilt changes sides.
+    fn with(self, zoom: Option<f64>, turned: bool) -> (Zooms, Option<f64>) {
+        match sound(zoom).filter(|zoom| *zoom > 0.0 && !turned) {
+            Some(zoom) => {
+                let change = zoom.ln();
+                (Zooms { sum: self.sum + change, seen: self.seen + 1, ..self }, Some(change))
+            }
+            None => (Zooms { unseen: self.unseen + 1, ..self }, None),
+        }
+    }
+}
+
+/// A map match: the logarithm of the scale it measured, and the changes seen up to then.
+#[derive(Debug, Clone, Copy, Default)]
+struct Match {
+    scale: f64,
+    at: Zooms,
+}
+
+/// How wrong the scale of odometry may have become since the map last measured it.
+///
+/// Ground that comes closer looks larger, so a frame has to be made smaller to lie on the one
+/// before it. Each recent match is carried to the present by those changes, and the median of the
+/// answers is the scale now. monitor.py tells why this is needed and what it was made for.
+#[derive(Debug, Clone, Copy)]
+struct Ground {
+    usual: Recent<MOST_ZOOMS>, // a camera that is not mounted straight shows a change at every step
+    matches: [Match; MOST_MATCHES], // the last few, oldest first
+    count: usize,              // how many of them are filled in
+    now: Zooms,
+    latest: Option<f64>,
+}
+
+impl Ground {
+    fn new(memory: usize) -> Ground {
+        Ground {
+            usual: Recent::new(memory),
+            matches: [Match::default(); MOST_MATCHES],
+            count: 0,
+            now: Zooms::default(),
+            latest: None,
+        }
+    }
+
+    /// Share by which the step that ends here may be off, if odometry is scaled by stretch.
+    fn doubt(&self, zoom: Option<f64>, turned: bool, stretch: f64, s: &MonitorSettings) -> f64 {
+        if self.count < s.zoom_fixes {
+            return s.scale_limit;
+        }
+        let (now, _) = self.now.with(zoom, turned);
+        let matches = &self.matches[..self.count];
+        let middle = matches[matches.len() / 2].at;
+        let (mut steps, mut blind) = (now.seen - middle.seen, now.unseen - middle.unseen);
+        let mut scales = [0.0; MOST_MATCHES];
+        let scales = &mut scales[..matches.len()];
+        let mut spread = 0.0;
+        if let Some((usual, found)) = self.usual.typical(s.zoom_fewest, s.zoom_sigma) {
+            spread = found;
+            for (scale, old) in scales.iter_mut().zip(matches) {
+                let since = f64::from(now.seen - old.at.seen);
+                *scale = old.scale + (now.sum - old.at.sum) - usual * since;
+            }
+        } else {
+            (steps, blind) = (0, steps + blind);
+            for (scale, old) in scales.iter_mut().zip(matches) {
+                *scale = old.scale;
+            }
+        }
+        let Some(present) = median(scales) else { return s.scale_limit };
+        let off = (present - stretch.ln()).abs();
+        let steps = f64::from(steps);
+        let error = 2.0 * spread * (steps + s.zoom_shared * steps.powi(2)).sqrt();
+        // A step doubted by its whole length says nothing any more. Without this end, one wild
+        // zoom could make the doubt infinite, and no later comparison would be a number.
+        (off + error + s.zoom_missing * f64::from(blind)).exp_m1().min(1.0)
+    }
+
+    fn add(&mut self, zoom: Option<f64>, turned: bool) {
+        (self.now, self.latest) = self.now.with(zoom, turned);
+    }
+
+    /// A map match at the present frame, which measured this scale.
+    fn matched(&mut self, scale: f64, most: usize) {
+        // Only learned where the map matches, or a long climb would come to look usual.
+        if let Some(change) = self.latest {
+            self.usual.add(change);
+        }
+        if self.count == most {
+            self.matches[..most].rotate_left(1); // the oldest goes to the end and is overwritten
+            self.count -= 1;
+        }
+        self.matches[self.count] = Match { scale: scale.ln(), at: self.now };
+        self.count += 1;
+    }
+}
+
 /// Call step() once per frame, in order.
 #[derive(Debug, Clone)]
 pub struct Monitor {
@@ -265,13 +391,15 @@ pub struct Monitor {
     // Only the legs that the anchors still need. The first of them has the number first_leg.
     legs: VecDeque<Leg>,
     first_leg: usize,
-    scales: Recent,
+    scales: Recent<MOST>,
+    ground: Option<Ground>, // only with TermsGround
     // Odometry totals since the start.
     moved: [f64; 2],
     flown: f64,
     failures: u32,
     variance: f64,
     guessed: f64,
+    strayed: f64,
     last_step: [f64; 2],
     // The last report, and how far an alarm is from ending.
     level: f64,
@@ -292,6 +420,12 @@ impl Monitor {
         if !(1..=MOST).contains(&settings.leg_memory) {
             return Err(Error::LegMemory(MOST));
         }
+        if !(1..=MOST_ZOOMS).contains(&settings.zoom_memory) {
+            return Err(Error::ZoomMemory(MOST_ZOOMS));
+        }
+        if !(1..=MOST_MATCHES).contains(&settings.zoom_fixes) {
+            return Err(Error::ZoomFixes(MOST_MATCHES));
+        }
         // Of equal bounds Python names the one that comes last in the alphabet, where 2000 comes
         // before 500. Early in a flight all windows give the same bound, so this is common. In
         // this order, "the last of the largest" is that one.
@@ -306,11 +440,14 @@ impl Monitor {
             legs: VecDeque::with_capacity(256),
             first_leg: 0,
             scales: Recent::new(settings.leg_memory),
+            ground: (settings.growth == Growth::TermsGround)
+                .then(|| Ground::new(settings.zoom_memory)),
             moved: [0.0; 2],
             flown: 0.0,
             failures: 0,
             variance: 0.0,
             guessed: 0.0,
+            strayed: 0.0,
             last_step: [0.0; 2],
             level: f64::INFINITY,
             reason: Reason::NoPosition,
@@ -324,10 +461,9 @@ impl Monitor {
     /// Judge one frame. After an error the monitor has missed a step, so nothing it says later in
     /// this flight can be relied on.
     pub fn step(&mut self, seen: &Observation) -> Result<Report, Error> {
-        if self.settings.growth != Growth::Flat {
-            self.follow_heading(seen.heading_deg)?;
-        }
-        self.add_motion(seen);
+        let turned =
+            self.settings.growth != Growth::Flat && self.follow_heading(seen.heading_deg)?;
+        self.add_motion(seen, turned);
         let Some(estimate) = seen.estimate.filter(Estimate::is_sound) else {
             (self.level, self.reason) = (f64::INFINITY, Reason::NoPosition);
             (self.alarm, self.confirmed) = (true, 0);
@@ -338,8 +474,14 @@ impl Monitor {
             if let (Some(leg), Some(rotation)) = (self.legs.back_mut(), sound(seen.rotation_deg)) {
                 leg.rotations.add(rotation);
             }
-            if let Some(scale) = sound(seen.scale) {
+            let measured = sound(seen.scale).filter(|scale| *scale > 0.0);
+            if let Some(scale) = measured {
                 self.scales.add(scale);
+            }
+            // A match that reports no scale still says that the assumed one was good enough.
+            let scale = measured.unwrap_or(self.scale().0);
+            if let Some(ground) = &mut self.ground {
+                ground.matched(scale, self.settings.zoom_fixes);
             }
         }
         let now = Anchor {
@@ -351,15 +493,16 @@ impl Monitor {
             variance: self.variance,
             guessed: self.guessed,
             leg: self.first_leg + self.legs.len().saturating_sub(1), // the present one
+            strayed: self.strayed,
         };
         let testimony = if self.settings.witness { self.testimony(&now) } else { None };
         let (level, reason) = self.largest_bound(&estimate, testimony);
-        self.remember(now);
+        self.remember(now, seen.fixed);
         Ok(self.decide(level, reason, seen.fixed))
     }
 
-    /// Begin a new leg if the aircraft has turned.
-    fn follow_heading(&mut self, heading_deg: Option<f64>) -> Result<(), Error> {
+    /// Begin a new leg if the aircraft has turned, and say whether it has.
+    fn follow_heading(&mut self, heading_deg: Option<f64>) -> Result<bool, Error> {
         let heading_deg = sound(heading_deg).ok_or(Error::NoHeading)?;
         let turned = self.legs.back().is_none_or(|leg| {
             turned_by(leg.heading_deg, heading_deg).abs() > self.settings.turn_deg
@@ -368,10 +511,10 @@ impl Monitor {
             let rotations = Recent::new(self.settings.leg_memory);
             self.legs.push_back(Leg { heading_deg, start: self.moved, rotations });
         }
-        Ok(())
+        Ok(turned)
     }
 
-    fn add_motion(&mut self, seen: &Observation) {
+    fn add_motion(&mut self, seen: &Observation, turned: bool) {
         let usual = self.settings.step_sigma_m.powi(2);
         let [east, north] = seen.variance.unwrap_or([usual; 2]);
         // nan compares as smaller than anything, so it would hide every gap for the rest of the
@@ -380,17 +523,32 @@ impl Monitor {
         if finite && (seen.motion_ok || seen.variance.is_some()) {
             self.last_step = seen.motion;
             self.variance += east.max(north);
-            if !seen.motion_ok {
+            if seen.motion_ok {
+                self.strayed += self.astray(seen, turned);
+            } else {
                 self.guessed += east.max(north);
             }
         } else {
             self.failures += 1; // best guess: it carried on as before
+        }
+        if let Some(ground) = &mut self.ground {
+            ground.add(seen.zoom.filter(|_| seen.motion_ok), turned);
         }
         if let Some(leg) = self.legs.back() {
             self.variance += leg.wobble(self.last_step, &self.settings);
         }
         self.moved = add(self.moved, self.last_step);
         self.flown += length(self.last_step);
+    }
+
+    /// Metres by which ground that rose or fell may spoil this step, beyond the usual doubt.
+    ///
+    /// The steps of one climb all err the same way, so these metres are simply added up.
+    fn astray(&self, seen: &Observation, turned: bool) -> f64 {
+        let Some(ground) = &self.ground else { return 0.0 };
+        let (stretch, doubt) = self.scale();
+        let beyond = ground.doubt(seen.zoom, turned, stretch, &self.settings) - doubt;
+        beyond.max(0.0) * length(seen.motion)
     }
 
     fn largest_bound(&self, estimate: &Estimate, testimony: Option<f64>) -> (f64, Reason) {
@@ -422,7 +580,7 @@ impl Monitor {
     fn compare(&self, position: [f64; 2], old: &Anchor) -> (f64, f64) {
         let (carried, growth) = self.since(old);
         let gap = length(subtract(position, add(old.position, carried)));
-        if self.settings.growth == Growth::TermsRoot {
+        if matches!(self.settings.growth, Growth::TermsRoot | Growth::TermsGround) {
             (gap, old.radius.hypot(growth))
         } else {
             (gap, old.radius + growth)
@@ -469,7 +627,8 @@ impl Monitor {
             return (subtract(self.moved, old.moved), share + guessed + missing);
         }
         let (stretch, scale_doubt) = self.scale();
-        let (mut carried, mut linked, mut start) = ([0.0; 2], 0.0, old.moved);
+        let (mut carried, mut start) = ([0.0; 2], old.moved);
+        let mut linked = self.strayed - old.strayed;
         // Leg by leg: each has its own compass bias.
         let mut legs = self.legs.iter().skip(old.leg - self.first_leg).peekable();
         while let Some(leg) = legs.next() {
@@ -501,17 +660,20 @@ impl Monitor {
     }
 
     /// Keep this position as an anchor, and forget those that no window reaches any more.
-    fn remember(&mut self, now: Anchor) {
+    fn remember(&mut self, now: Anchor, fixed: bool) {
+        // A position that odometry alone has carried here cannot be a witness about odometry.
+        let supported = fixed || self.settings.growth != Growth::TermsGround;
         // Spacing positions out keeps memory fixed even when hovering.
         let spacing = self.longest / 200.0;
-        if self.anchors.back().is_none_or(|last| self.flown - last.flown >= spacing) {
+        let spaced = self.anchors.back().is_none_or(|last| self.flown - last.flown >= spacing);
+        if supported && spaced {
             self.anchors.push_back(now);
         }
         while self.anchors.get(1).is_some_and(|next| self.flown - next.flown >= self.longest) {
             self.anchors.pop_front();
         }
         let held = self.anchors.front().into_iter().chain(&self.witness);
-        let oldest = held.map(|anchor| anchor.leg).min().unwrap_or(self.first_leg);
+        let oldest = held.map(|anchor| anchor.leg).min().unwrap_or(now.leg);
         while self.first_leg < oldest {
             self.legs.pop_front();
             self.first_leg += 1;

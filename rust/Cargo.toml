@@ -1,0 +1,30 @@
+# The part of the system that has to run on the aircraft. Python stays the reference.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+# Exact versions, so that a build next year uses the same code as one today.
+[workspace.dependencies]
+smartdrone-core = { path = "crates/core" }
+clap = { version = "=4.6.10", features = ["derive"] }
+nalgebra = { version = "=0.35.0", default-features = false, features = ["std"] }
+rand_chacha = { version = "=0.10.1", default-features = false }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+thiserror = "=2.0.21"
+
+[workspace.lints.clippy]
+# A crash in the air is worse than any answer, so nothing outside tests may use these.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.release]
+# One unit instead of sixteen: slower to build, a little faster to run.
+codegen-units = 1

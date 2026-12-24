@@ -1,0 +1,19 @@
+[package]
+name = "smartdrone-core"
+description = "Particle filter, Kalman baseline, integrity monitor and scoring, without any file access"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+nalgebra.workspace = true
+rand_chacha.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

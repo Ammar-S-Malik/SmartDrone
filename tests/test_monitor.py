@@ -1,0 +1,67 @@
+import numpy as np
+from smartdrone.integrity.monitor import Monitor, MonitorSettings, State, run_monitor
+
+STEP = np.array([95.0, 0.0])
+GOOD_COMPASS = MonitorSettings(growth_share=0.02)
+
+
+def _flight(frames=120):
+    """A perfect flight east: (positions, radii, motions, motions_ok, fixed)."""
+    motions = np.tile(STEP, (frames, 1))
+    ones = np.ones(frames, bool)
+    return np.cumsum(motions, axis=0), np.full(frames, 30.0), motions, ones, ones.copy()
+
+
+def test_level_never_shrinks_without_fixes():
+    positions, radii, motions, ok, fixed = _flight()
+    positions[50:] += [0, 80]  # a gap that later slides out of every window
+    fixed[55:] = False
+    radii[55:] = np.random.default_rng(0).uniform(10, 60, 65)  # a filter that wobbles
+    levels, _, _ = run_monitor(positions, radii, motions, ok, fixed, GOOD_COMPASS)
+    assert np.isfinite(levels[55:]).all()
+    assert (np.diff(levels[54:]) >= 0).all()
+
+
+def test_a_run_of_agreeing_false_fixes_raises_an_alarm():
+    positions, radii, motions, ok, fixed = _flight()
+    positions[60:80] += [0, 300]  # the filter follows 20 false fixes and stays confident
+    levels, states, _ = run_monitor(positions, radii, motions, ok, fixed, GOOD_COMPASS)
+    assert states[59] is State.NOMINAL and levels[59] < 100  # so the alarm is not always on
+    assert (levels[60:80] > 300).all()
+    assert states[-1] is State.NOMINAL  # and it ends once the run is out of every window
+
+
+def test_a_turn_widens_the_level_until_new_fixes_arrive():
+    positions, radii, motions, ok, fixed = _flight(90)
+    motions[60:] *= -1  # back west, where the compass may be off by a different amount
+    positions = np.cumsum(motions, axis=0)
+    heading = np.where(np.arange(90) < 60, 90.0, 270.0)
+    settings = MonitorSettings(growth="terms", alert_limit_m=1000)
+
+    def levels(fixed):
+        given = {"headings_deg": heading, "rotations_deg": np.where(fixed, 0.0, np.nan)}
+        return run_monitor(positions, radii, motions, ok, fixed, settings, **given)[0]
+
+    with_fixes = levels(fixed)
+    assert with_fixes[63] > with_fixes[59] + 30
+    assert with_fixes[66] < with_fixes[63] - 30  # the fifth fix on this leg was frame 64
+    fixed[60:] = False
+    assert (np.diff(levels(fixed)[59:]) >= 0).all() and levels(fixed)[66] > with_fixes[63]
+
+
+def test_a_step_that_is_not_a_number_counts_as_a_failed_one():
+    # nan never wins max(), so it would silently end the comparison with older positions.
+    def fly(broken_step, ok):
+        monitor = Monitor(MonitorSettings(alert_limit_m=200.0, growth="flat"))
+        levels = []
+        for number in range(60):
+            broken = number == 20
+            step = broken_step if broken else (100.0, 0.0)
+            wrong = 300.0 if number >= 40 else 0.0  # then the fixes jump to a wrong place
+            position = (100.0 * number, wrong)
+            levels.append(monitor.step(position, 10.0, step, ok or not broken, True).level_m)
+        return levels
+
+    levels = fly((np.nan, np.nan), True)
+    assert levels == fly((0.0, 0.0), False)
+    assert levels[40] > 300

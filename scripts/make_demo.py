@@ -39,7 +39,9 @@ Before publishing any of it (checked December 2026; not legal advice):
 """
 
 import argparse
-from dataclasses import dataclass
+import os
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
@@ -48,7 +50,7 @@ import matplotlib.font_manager as fonts
 import numpy as np
 import rasterio
 from PIL import Image, ImageDraw, ImageFont
-from run_stress import load_flight, navigate, run_case, tabulate
+from run_stress import Case, load_flight, navigate, run_case, seeds, tabulate
 from smartdrone.data import flight_config
 from smartdrone.data.records import Record, sharp_turns
 from smartdrone.data.uav_visloc import Frame, load_frames
@@ -57,6 +59,7 @@ from smartdrone.geo.frames import LocalFrame
 from smartdrone.geo.maps import SatelliteMap
 
 GROWTH = "terms_root"  # how the monitor lets odometry error grow; run_navigation.py's default
+MONITORED = f"monitor {GROWTH}"  # its name in run_stress.py
 LIMIT_M, STRICT_M = 200.0, 100.0
 FAULT_FRAMES = 20
 MAP_GSD = 2.0  # metres per pixel of the map kept in memory
@@ -133,11 +136,11 @@ def make_run(dataset: Path, name: str, seed: int | None) -> Shown:
     start, end = gps - 8, int(turns[turns > gps][0]) - 1
     if seed is None:
         # Late enough to see the normal state first, early enough to see the recovery, which
-        # needs about 2 km of flight, the monitor's longest look back.
+        # needs as much flight as the monitor's longest look-back, and new agreement after it.
         seed = place_fault(records, gps + 40, end - 30)
     broken, fault = wrong_fixes(records, FAULT_FRAMES, seed)
     tracks = navigate(broken, flight.area_m2, seed, (), (GROWTH,))
-    estimate, level, states = tracks["monitor", LIMIT_M]
+    estimate, level, states = tracks[MONITORED, LIMIT_M]
     _, alone, _ = tracks["particles", LIMIT_M]
 
     motion = np.full(flight.truth.shape, np.nan)
@@ -221,15 +224,15 @@ def tell(run: Shown, short: bool) -> list[Beat]:
         Beat(
             "So every photo is matched to the map. That keeps the blue estimate on the true path.",
             gps + 16,
-            ready - 2,
+            gps + 25,
             6.0,
         ),
         Beat(
-            "The blue circle is where the monitor says the drone should be. Above 200 m the "
-            "alarm is on, as it is after every turn.",
-            ready - 2,
-            ready + 5,
-            7.0,
+            "The blue circle is where the monitor says the drone should be. If it grows past "
+            f"{LIMIT_M:.0f} m, the alarm is on.",
+            gps + 25,
+            gps + 33,
+            6.5,
         ),
         Beat(broken, first - 2, first + 2, 6.5),
         Beat(alone, first + 2, halfway, 6.0),
@@ -238,8 +241,8 @@ def tell(run: Shown, short: bool) -> list[Beat]:
     if len(later):
         story += [
             Beat(
-                "The right matches are back. The alarm stays on until the last 2 km of flight "
-                "agree again.",
+                "The right matches are back. The alarm stays on until they agree with the motion "
+                "since a position from before the jump.",
                 last,
                 back - 1,
                 6.0,
@@ -248,6 +251,8 @@ def tell(run: Shown, short: bool) -> list[Beat]:
         ]
     else:
         story.append(Beat("The right matches are back, but the alarm stays on.", last, end, 6.0))
+    if any(after.first < before.first for before, after in zip(story, story[1:], strict=False)):
+        raise SystemExit("the captions run backwards in time: try another --fault-seed")
     return story
 
 
@@ -535,7 +540,7 @@ class Screen:
             y += 50
             for name, key in rows:
                 self.text(draw, 84, y, name, 25)
-                for x, method in ((830, "particles"), (1090, "monitor")):
+                for x, method in ((830, "particles"), (1090, MONITORED)):
                     self.text(draw, x, y, scores[method][key], 31, INK, True, "mm")
                 y += 54
             y += 14
@@ -677,26 +682,25 @@ def aim(run: Shown, times: np.ndarray, fps: float, screen: Screen) -> list:
     return list(zip(centre, zoom, strict=True))
 
 
-def measure(dataset: Path, name: str, places: int) -> dict[str, dict[str, str]]:
+def measure(dataset: Path, name: str, places: int, workers: int) -> dict[str, dict[str, str]]:
     """The numbers on the last card, by run_stress.py's own scoring: method -> what -> text."""
     test = next(i for i, test in enumerate(TESTS) if test.name == "wrong fixes")
-    jobs = [(number, test, FAULT_FRAMES) for number in range(places)] + [(0, None, 0.0)]
-    cases = [
-        run_case((dataset, name, number, (), (GROWTH,), which, strength))
-        for number, which, strength in jobs
-    ]
-    table = tabulate(cases).set_index(["test", "method", "alert_limit_m"]).sort_index()
+    clean = Case(dataset, name, (), (GROWTH,), 0)
+    chosen = seeds(load_flight(dataset, name, 0), test, FAULT_FRAMES, places)
+    jobs = [clean] + [replace(clean, seed=k, test=test, strength=FAULT_FRAMES) for k in chosen]
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"  # one thread per process, as in run_stress.py
+    with ProcessPoolExecutor(workers) as pool:
+        cases = list(pool.map(run_case, jobs, chunksize=2))
+    table = tabulate(cases, MONITORED).set_index(["test", "method", "alert_limit_m"]).sort_index()
     shown = ["frames", "runs", "hmi_pct", "availability_pct", "error_events", "missed_events"]
     shown += ["alert_median_s", "longest_silent_s"]
-    print(table.loc[(slice(None), ["particles", "monitor"], [STRICT_M, LIMIT_M]), shown])
+    print(table.loc[(slice(None), ["particles", MONITORED], [STRICT_M, LIMIT_M]), shown])
     scores = {}
-    for method in ("particles", "monitor"):
+    for method in ("particles", MONITORED):
         broken = table.loc[("wrong fixes", method, LIMIT_M)]
         clean = {m: table.loc[("nothing broken", method, m)] for m in (LIMIT_M, STRICT_M)}
-        alerted = int(broken.error_events - broken.missed_events)
-        alert = f"{broken.alert_median_s:.0f} s" if alerted else "never"
-        if alerted and broken.missed_events:
-            alert += f", {int(broken.missed_events)} missed"
+        dangers, missed = int(broken.error_events), int(broken.missed_events)
+        alert = f"never in {missed} of {dangers}" if missed else f"{broken.alert_median_s:.0f} s"
         scores[method] = {
             "hmi": f"{broken.hmi_pct:.1f}%",
             "usable": f"{broken.availability_pct:.0f}%",
@@ -751,7 +755,8 @@ def main() -> None:
     parser.add_argument("dataset", type=Path)
     parser.add_argument("flight")
     parser.add_argument("--fault-seed", type=int, help="place and direction of the fault")
-    parser.add_argument("--places", type=int, default=20, help="faults scored for the last card")
+    parser.add_argument("--places", type=int, default=10, help="faults scored for the last card")
+    parser.add_argument("--workers", type=int, default=2, help="processes for that scoring")
     parser.add_argument("--storyboard", action="store_true", help="one picture per caption only")
     parser.add_argument("--plain-map", action="store_true", help="a grid, no satellite image")
     parser.add_argument("--fps", type=float, default=24.0)
@@ -762,7 +767,7 @@ def main() -> None:
 
     run = make_run(args.dataset, args.flight, args.fault_seed)
     screen = Screen(args.width, *load_map(args.dataset, args.flight, args.plain_map))
-    scores = measure(args.dataset, args.flight, args.places)
+    scores = measure(args.dataset, args.flight, args.places, args.workers)
     opening = screen.title_card()
     results = screen.score_card(scores, args.places, args.flight)
     sources = screen.source_card(args.flight, args.plain_map)

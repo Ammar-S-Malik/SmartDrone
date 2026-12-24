@@ -606,11 +606,12 @@ an alarm.
 It reads positions, odometry, the recorded heading, and what each accepted fix measured. So it does
 not depend on one matcher or filter, and could wrap someone else's navigator.
 
-**The PL is the largest of three bounds**, because each covers a failure the others miss:
+**The PL is the largest of four bounds**, because each covers a failure the others miss:
 
 1. **Filter.** The radius the filter itself claims.
 2. **Solution separation.** Explained below.
-3. **Floor.** 20 m, for errors that agreement can never reveal. A tilt reading 1 degree off moves a
+3. **Witness.** The same comparison with one position kept from before trouble began. Also below.
+4. **Floor.** 20 m, for errors that agreement can never reveal. A tilt reading 1 degree off moves a
    fix by 8 m. A map shifted by 5 m counts twice, because it also spoils the mounting offset. That
    makes 18 m, rounded up.
 
@@ -620,24 +621,52 @@ Take an older position and carry it forward using odometry alone. Compare it wit
 Odometry never saw the map, so a run of false fixes cannot fool it.
 
 ```
-bound = gap + old radius + odometry growth
+bound = gap + √(old radius² + odometry growth²)
 
 gap               distance between the position now and the carried one
 old radius        how uncertain the old position was, at least the floor
 odometry growth   how far odometry may have drifted since
 ```
 
-This is done for three look-back distances, 500, 1,000 and 2,000 m, and the largest bound counts.
+This is done for two look-back distances, 500 and 1,000 m, and the largest bound counts.
 
-*Worked example,* looking back 500 m with an old radius of 20 m, a growth of 35 m and an alert limit
-of 200 m:
+*Worked example,* looking back 500 m with an old radius of 20 m, a growth of 32 m and an alert limit
+of 100 m. The root is √(20² + 32²) = 38 m.
 
-- **Normal flight.** The gap is 10 m. Bound = 10 + 20 + 35 = **65 m**. Usable.
+- **Normal flight.** The gap is 10 m. Bound = 10 + 38 = **48 m**. Usable.
 - **False run.** The filter jumped 300 m to a wrong place and is confident. Odometry saw no such
-  jump, so the gap is 300 m. Bound = 300 + 20 + 35 = **355 m**. Alarm.
+  jump, so the gap is 300 m. Bound = 300 + 38 = **338 m**. Alarm.
 
 **The price.** Looking further back catches longer false runs, but odometry drifts further too.
 Safety is easy if the system may always say "I don't know". The hard part is staying useful.
+
+### The witness
+
+Separation forgets. Once a false run is longer than the longest look-back, both ends of the
+comparison lie inside it, they agree, and the alarm would end while the position is still wrong.
+
+So as soon as the position now and an older one *cannot both be right*, the older one is kept as a
+witness:
+
+```
+contradiction:  gap > √(old radius² + odometry growth²) + radius now
+```
+
+The alarm then stays on until one of two things happens:
+
+- The position agrees with the witness again. The positions in between are the ones that were wrong,
+  so they are dropped.
+- Odometry has carried the witness more than 6 km. By then it proves little.
+
+*Worked example.* In the false run above the gap is 300 m, against 38 + 20 = 58 m. That is a
+contradiction, so the witness is called on the first false frame. After 1,500 m of agreeing false
+fixes, both windows see nothing wrong. The witness still says 300 m, plus what odometry may have
+drifted since, and the alarm stays on.
+
+**Why this allows a short look-back.** An earlier version looked back 2,000 m at every frame, and its
+bound could not go below 100 m even when all was well. The witness pays that price only after a
+contradiction. Positions 2,000 m back are still compared, but only to call a witness. That is for a
+position that is dragged away slowly.
 
 ### How odometry error grows
 
@@ -648,7 +677,7 @@ scripts.
 |---|---|---|
 | `flat` | 5% of the distance | the default in `MonitorSettings` and `run_stress.py`; kept as the plain version to compare with |
 | `terms` | noise + heading + scale | an option |
-| `terms_root` | √(noise² + (heading + scale)²) | the default of the live loop, `run_navigation.py` |
+| `terms_root` | √(noise² + (√(heading² + scale²), added up over the legs)²) | the default of the live loop, `run_navigation.py` |
 
 The last two build the growth from causes that behave differently:
 
@@ -660,9 +689,11 @@ The last two build the growth from causes that behave differently:
 - **Scale.** A height error stretches every step alike. It is measured and taken out the same way.
 
 **Why the square root?** Independent errors rarely all reach their worst at once, so they add up as
-the root of their squares. Noise comes from matching frame to frame. Heading and scale both come
-from matching to the map, so one false fix can spoil both. Those two are therefore added in full,
-and only noise is treated as independent.
+the root of their squares. Noise comes from matching frame to frame, heading and scale from matching
+to the map, and the old radius from older fixes. So those three are independent. Heading and scale
+are not, because one false fix can spoil both. But on one leg a heading error moves the position
+sideways and a scale error moves it along the track. The two are at right angles, so together they
+are a root of squares as well, by Pythagoras and not by chance. Different legs are added in full.
 
 *Worked example.* Steps of 100 m, 6 m of noise per step on each axis, and 15 recent fixes that agree
 to within 1° and 1%. Every term is taken at two standard deviations.
@@ -670,47 +701,54 @@ to within 1° and 1%. Every term is taken at two standard deviations.
 ```
 doubt about heading = 1° for change within a leg + 2 * 1.25 * 1° / √15 = 1.65°
 doubt about scale   = 1% for uneven ground       + 2 * 1.25 * 1% / √15 = 1.65%
+noise of one step   = √(6² + (100 * sin 1°)²)                          = 6.2 m
 ```
 
-(The median of n values is uncertain by 1.25 / √n times their spread.)
+(The median of n values is uncertain by 1.25 / √n times their spread. The second part of the noise is
+the compass trembling around its bias, which is new at every frame.)
 
 | Looking back | 500 m | 1,000 m | 2,000 m |
 |---|---|---|---|
-| Noise: 2 × 6 × √steps | 26.8 | 37.9 | 53.7 |
+| Noise: 2 × 6.2 × √steps | 27.9 | 39.5 | 55.9 |
 | Heading: distance × tan(1.65°) | 14.4 | 28.7 | 57.5 |
 | Scale: distance × 1.65% | 8.2 | 16.5 | 32.9 |
-| **`terms_root`** | **35.1** | **59.0** | **105.1** |
-| `terms` | 49.4 | 83.1 | 144.0 |
+| **`terms_root`** | **32.5** | **51.6** | **86.6** |
+| `terms` | 50.5 | 84.7 | 146.3 |
 | `flat` | 25.0 | 50.0 | 100.0 |
 
-With a gap of 10 m and an old radius of 20 m, the 2,000 m window gives 10 + 20 + 105 = **135 m**. So
-at an alert limit of 200 m this is usable, and at 100 m it can never be, however well things go.
+With a gap of 10 m and an old radius of 20 m, the 1,000 m window gives 10 + √(20² + 51.6²) =
+**65 m**. So this is usable at an alert limit of 100 m, and at 50 m it can never be, however well
+things go.
 
-**The gain is not a smaller growth.** Over 2,000 m, `flat` allows 100 m and `terms_root` 105. The
-gain is in the gap. With `flat`, a compass error stays in the odometry. *Example:* 5.3° is the
-median turn that frames on flight 03 still needed (section 4). Over 2,000 m that alone opens a gap
-of 185 m, so the bound is 185 + 20 + 100 = 305 m with nothing wrong. `terms_root` measures the
-compass error and takes it out first. On the same path, availability at 200 m went from 31.1% with
-`flat` to 79.0% with `terms_root` (`results/main_table_03.csv`).
+**The gain is not a smaller growth.** Over 1,000 m, `flat` allows 50 m and `terms_root` 52. The gain
+is in the gap. With `flat`, a compass error stays in the odometry. *Example:* 5.3° is the median turn
+that frames on flight 03 still needed (section 4). Over 1,000 m that alone opens a gap of 93 m, so
+the bound is 93 + 20 + 50 = 163 m with nothing wrong. `terms_root` measures the compass error and
+takes it out first.
 
 **After a sharp turn** the compass error is different, and nothing has measured it yet. The heading
-doubt goes to 10° until five fixes have come in on the new leg. *In the example above,* three steps
-after a turn the 2,000 m growth is 157 m instead of 105. The step across the turn also counts as
-noisier, by 30 m per axis.
+doubt goes to 15° until five fixes have come in on the new leg. The step across the turn also counts
+as noisier, by 30 m per axis. *In the example above,* three steps after a turn the 1,000 m growth is
+126 m instead of 52. So at a limit of 100 m the monitor always alarms for a while after a turn.
 
 **What it costs.** The heading and scale corrections come from the same fixes that are under
 suspicion. False fixes that agree on a wrong rotation can bend the comparison and hide part of a
 jump: about 90 m over the 500 m window, in the worst direction.
 
-**How it was chosen.** `terms_root` was picked for the argument above, but only after its scores on
-flight 03 and on invented flights had been seen. So flight 03 cannot confirm it.
+**How it was chosen.** `terms_root`, the look-back distances and the witness were picked for the
+arguments above, but only after scores on flights 03 and x01 and on invented flights had been seen.
+So neither flight can confirm them.
 
 ### Three more rules
 
 - With no fix, the PL never shrinks. Nothing new was learned.
 - After an alarm, three fixes must confirm the recovery before the PL comes back down. The start of
   a flight counts as a recovery, because the first fix can be false.
-- A step where odometry failed adds 300 m to the growth.
+- A step where odometry failed is filled in with the recent speed, on the present heading. The guess
+  may be off by 6 m for each second, per axis, and that counts as noise. *Example:* after 7 s it is
+  42 m, so one such step adds 84 m at two standard deviations. Several in a row add up as the root of
+  their squares. An earlier version added 300 m for every one, which kept flight x01 in alarm: it
+  crosses a wide river on every leg, and there is nothing to measure motion by over water.
 
 ### States
 
@@ -737,7 +775,10 @@ document used them unless it says so.
 
 - **A shifted map.** Every fix is wrong by the same amount, they all agree, and odometry measures
   motion, not position. Only a second map or sensor could reveal it.
-- **A false run longer than the longest look-back.** Both ends are then wrong in the same way.
+- **A false run that begins without a contradiction.** Before the first position is confirmed, or
+  while odometry is blind over water, nothing speaks against it, so no witness is called.
+- **A false run that outlasts the witness**, by more than 6 km, or one so near the truth that the two
+  do not contradict each other.
 - **A slow pull** that looks like ordinary odometry error.
 - **A leg where most recent fixes are false.** The heading and scale corrections are then wrong too.
 

@@ -14,9 +14,15 @@ test flight nobody may choose anything, so each number comes from a rule:
              already cropped each frame to the largest square that fits at any heading
     crop     flight_config.crop_width, from the size of the frame on the ground
 
-It stops, and says why, when too few frames match or when the height that follows from the
-aircraft's tilt says something else. Such a flight cannot be navigated and counts as one that
-never gives a position. What was measured is in results/setup_FLIGHT.json, also after a stop.
+It stops, and says why, when there is no first leg or when too few frames match. Such a flight
+cannot be navigated and counts as one that never gives a position. What was measured is in
+results/setup_FLIGHT.json, also after a stop.
+
+The height is estimated a second time, from how far tilt moves the image, and a warning says so
+if the two disagree. That is no reason to stop. On x01 and x02, which can both be navigated, this
+estimate came out 14 and 15% low, probably because errors in the recorded tilt flatten the slope
+it is read from. A height that is 15% wrong moves a fix by 1 m for each degree of tilt, and the
+metres per pixel do not depend on it, because those are measured.
 """
 
 import argparse
@@ -39,9 +45,7 @@ from smartdrone.geo.scale import FrameScale, agreed, ground_level, height_from_t
 # it was Phi1. If it is another one here, the frames will not match and set-up stops.
 TURNED_BY = "phi1"
 SAMPLE = 100  # GPS frames to match at most, spread evenly
-# The two heights must agree within this many standard errors of the one from tilt. At 2, one
-# good flight in 20 would be turned away by chance alone; at 3, one in 370.
-TILT_ERRORS = 3.0
+TILT_ERRORS = 3.0  # standard errors between the two heights that give a warning
 
 
 class CannotMeasure(Exception):
@@ -72,7 +76,11 @@ def unpack_and_prepare(flight: str) -> tuple[Path, Path, int]:
 
 
 def gps_frames(frames: list[Frame]) -> int:
-    return first_leg(frame.phi1_deg for frame in frames)
+    """Frames flown with GPS. 0 without a sharp turn: then nothing says where that would end."""
+    try:
+        return first_leg(frame.phi1_deg for frame in frames)
+    except ValueError:
+        return 0
 
 
 def solve(
@@ -103,7 +111,7 @@ def solve(
         "footprint_m": round(footprint_m, 1),
     }
     if not abs(tilt_m - height_m) <= TILT_ERRORS * error_m:
-        raise CannotMeasure(
+        result["warning"] = (
             f"the scale puts the ground {height_m:.0f} m below, but the tilt says {tilt_m:.0f} m, "
             f"give or take {error_m:.0f}"
         )
@@ -154,6 +162,8 @@ def main() -> None:
     size_px = cv2.imread(str(frames[0].image_path)).shape[:2]
     stopped = None
     try:
+        if not gps:
+            raise CannotMeasure("there is no sharp turn, so no first leg to fly with GPS")
         try:
             used, _, found = measure_flight(folder, prepared, gps, min(gps, SAMPLE), "xfeat")
         except ValueError as problem:  # it lists every frame after the colon

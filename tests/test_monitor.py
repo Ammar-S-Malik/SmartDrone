@@ -83,3 +83,55 @@ def test_a_false_run_longer_than_the_look_back_is_not_trusted():
     forgetful = replace(settings, witness=False)
     levels, _, _ = run_monitor(positions, radii, motions, ok, fixed, forgetful)
     assert (levels[75:100] < 100).all()
+
+
+def _climb(growth, share=0.35, frames=30, zooms=None):
+    """(levels, errors) while the ground rises under the aircraft and the map stops matching.
+
+    Every step is measured too long, and the position follows it, as it did on flight x05.
+    """
+    true, radii, motions, ok, fixed = _flight(60 + frames)
+    rise = np.r_[np.zeros(60), np.linspace(0, share, frames + 1)[1:]]
+    motions /= (1 - rise)[:, None]
+    fixed[60:] = False
+    positions = np.cumsum(motions, axis=0)
+    rng = np.random.default_rng(0)
+    seen = 0.99 * (1 - rise) / (1 - np.r_[0, rise[:-1]]) + rng.normal(0, 0.002, len(rise))
+    levels, _, _ = run_monitor(
+        positions,
+        radii,
+        motions,
+        ok,
+        fixed,
+        MonitorSettings(growth=growth, alert_limit_m=200.0),
+        variances=np.full_like(motions, 25.0),
+        headings_deg=np.full(len(rise), 90.0),
+        rotations_deg=np.where(fixed, rng.normal(0, 1, len(rise)), np.nan),
+        scales=np.where(fixed, rng.normal(1, 0.01, len(rise)), np.nan),
+        zooms=np.where(np.isnan(zooms), seen, zooms) if zooms is not None else seen,
+    )
+    return levels, np.linalg.norm(positions - true, axis=1)
+
+
+def test_ground_that_rises_while_nothing_matches_raises_an_alarm():
+    levels, errors = _climb("terms_root")
+    assert errors.max() > 500 and levels[60:].max() < 200  # as on test flight x05
+    levels, errors = _climb("terms_ground")
+    assert (levels >= errors).all() and levels[-1] > 200
+    # The steady 1% per step is the camera's tilt, so level ground does not count as a climb.
+    flat, _ = _climb("terms_ground", share=0.0)
+    assert flat[59] < 100 and flat[70] < 130
+
+
+def test_a_wild_zoom_cannot_silence_the_monitor():
+    zooms = np.full(90, np.nan)
+    zooms[40:44] = 1e-300, 1e300, 0.0, np.inf
+    levels, errors = _climb("terms_ground", zooms=zooms)
+    assert not np.isnan(levels).any() and (levels >= errors).all()
+
+
+def test_without_matches_the_level_keeps_growing():
+    # No step shows a usable zoom here, so only the distance since the last match can count.
+    for growth, grows in (("terms_root", False), ("terms_ground", True)):
+        levels, _ = _climb(growth, 0.0, 70, zooms=np.zeros(130))
+        assert (levels[-1] > levels[-40] + 100) == grows

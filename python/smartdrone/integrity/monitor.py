@@ -44,7 +44,7 @@ or be built from terms with a reason each. Causes that differ need different ter
              assumed, so the steps came out too short, and odometry is multiplied by it. A
              height error does not depend on direction, so this median runs on through turns.
 
-There are two ways to put the terms together:
+There are three ways to put the terms together:
 
     terms       Add them all. Safe whatever links them, but it assumes that every cause is at
                 its worst at once, and in the worst direction.
@@ -56,9 +56,23 @@ There are two ways to put the terms together:
                 the map, and the radius then from older fixes. Those three are independent, and
                 independent errors also add up as the root of their squares.
 
+    terms_ground  terms_root, plus an answer to what it got wrong on test flight x05. There the
+                ground probably rose, so the map stopped matching and odometry read half as much
+                again as the truth, both at once. After 1000 m without a match, terms_root
+                compares odometry with itself: both positions were carried by the same steps, so
+                they agree however wrong those are. Two things change.
+                First, a position is only remembered if a match supported it. Without matches
+                the comparison then reaches ever further back, and the allowance keeps growing.
+                Second, the scale is watched between matches too. Two frames in a row show the
+                same ground at slightly different sizes. Added up since the last matches, those
+                changes tell how much closer the ground has come. Every step is doubted by that
+                much, plus the error of adding up. See _Ground.
+
 terms_root was chosen for these arguments, but only after scores on flights 03 and x01 and on
-invented flights had been seen. That makes it development work: it has to be confirmed on a flight
-nobody has looked at.
+invented flights had been seen. It is the version that the test flights were flown with, and it did
+not beat simpler methods there. terms_ground was made afterwards, on flights 03 and x01 only. Both
+the idea and its need come from a test flight, so it has to be confirmed on flights nobody has
+looked at.
 
 The price of the heading and scale terms is independence. They come from the very fixes under
 suspicion, where plain odometry knows nothing of them. False fixes that agree on a wrong
@@ -108,7 +122,7 @@ class State(StrEnum):
     RECOVERING = "RECOVERING"  # fixes agree again but are not yet confirmed; still an alarm
 
 
-Growth = Literal["flat", "terms", "terms_root"]
+Growth = Literal["flat", "terms", "terms_root", "terms_ground"]
 
 
 @dataclass(frozen=True)
@@ -155,6 +169,18 @@ class MonitorSettings:
     # corrected, and the doubt becomes this wide.
     scale_limit: float = 0.05
 
+    # terms_ground: the change of scale between two frames in a row. A camera that is not mounted
+    # quite straight shows the same small change at every step, so the median is taken off. It is
+    # learned only where the map matched, or a long climb of the ground would come to look usual.
+    zoom_memory: int = 60  # over 4 km, so a hill that still matches does not change the median
+    zoom_fewest: int = 15
+    zoom_sigma: float = 0.001  # least spread of one change
+    # The usual change differs between legs by about a third of one step's spread, on flights 03
+    # and x01. That part does not cancel, so its square grows with the square of the steps.
+    zoom_shared: float = 0.1
+    zoom_missing: float = 0.01  # doubt for a step that shows no change: 5 m of ground at 466 m
+    zoom_fixes: int = 3  # matches whose scale is carried on; the median survives a false one
+
     # Ideas for winning back availability. Off by default, to be judged one at a time.
     fit_growth: bool = False  # flat only: learn odometry's bias and spread in flight
     model_runs: bool = False  # track the chance of being inside a run of false fixes
@@ -196,6 +222,7 @@ class _Anchor:
     variance: float  # sum of the steps' variances so far, per axis, guessed steps included
     guessed: float  # the part of it that comes from guessed steps
     leg: int
+    strayed: float = 0.0  # terms_ground: error so far from ground that rose or fell
     trusted: bool = True
 
 
@@ -246,6 +273,62 @@ class _Leg:
             return np.radians(bias), np.radians(min(doubt, s.wide_deg))
         # More than a compass is believed to be off. It may still be true, so it counts as doubt.
         return 0.0, np.radians(abs(bias) + doubt)
+
+
+class _Ground:
+    """How wrong the scale of odometry may have become since the map last measured it.
+
+    zoom is how much a frame has to be enlarged to lie on the one before it, both already scaled
+    for the recorded height. Ground that comes closer looks larger, so zoom drops below 1, and so
+    does the scale that a map match would find. Each recent match is carried to the present by the
+    zooms since then, and the median of those answers is the scale now.
+    """
+
+    def __init__(self, settings: MonitorSettings) -> None:
+        self._s = settings
+        self._usual: deque[float] = deque(maxlen=settings.zoom_memory)  # logarithms, like all here
+        self._matches: deque[tuple[float, float, int, int]] = deque(maxlen=settings.zoom_fixes)
+        self._total, self._seen, self._unseen = 0.0, 0, 0  # sum of zooms, steps with and without
+        self._latest: float | None = None
+
+    def _with(self, zoom: float | None, turned: bool) -> tuple[float, int, int, float | None]:
+        """The totals with one more step. Across a turn the camera's own tilt changes sides."""
+        if zoom is None or turned or not (np.isfinite(zoom) and zoom > 0):
+            return self._total, self._seen, self._unseen + 1, None
+        change = float(np.log(zoom))
+        return self._total + change, self._seen + 1, self._unseen, change
+
+    def doubt(self, zoom: float | None, turned: bool, stretch: float) -> float:
+        """Share by which the step that ends here may be off, if odometry is scaled by stretch."""
+        s = self._s
+        if len(self._matches) < s.zoom_fixes:
+            return s.scale_limit
+        total, seen, unseen, _ = self._with(zoom, turned)
+        middle = self._matches[len(self._matches) // 2]
+        steps, blind = seen - middle[2], unseen - middle[3]
+        if len(self._usual) < s.zoom_fewest:
+            usual, spread, steps, blind = 0.0, 0.0, 0, steps + blind
+            scales = [match[0] for match in self._matches]
+        else:
+            usual, spread = float(np.median(self._usual)), max(_spread(self._usual), s.zoom_sigma)
+            scales = [
+                scale + (total - before) - usual * (seen - then)
+                for scale, before, then, _ in self._matches
+            ]
+        off = abs(float(np.median(scales)) - float(np.log(stretch)))
+        error = 2 * spread * float(np.sqrt(steps + s.zoom_shared * steps**2))
+        # A step doubted by its whole length says nothing any more. Without this end, one wild
+        # zoom could make the doubt infinite, and no later comparison would be a number.
+        return min(float(np.expm1(off + error + s.zoom_missing * blind)), 1.0)
+
+    def add(self, zoom: float | None, turned: bool) -> None:
+        self._total, self._seen, self._unseen, self._latest = self._with(zoom, turned)
+
+    def match(self, scale: float) -> None:
+        """A map match at the present frame, which measured this scale."""
+        if self._latest is not None:
+            self._usual.append(self._latest)
+        self._matches.append((float(np.log(scale)), self._total, self._seen, self._unseen))
 
 
 class _GrowthFit:
@@ -329,6 +412,8 @@ class Monitor:
         self._legs: dict[int, _Leg] = {}  # by number, only those the anchors still need
         self._leg = 0
         self._scales: deque[float] = deque(maxlen=settings.leg_memory)
+        self._ground = _Ground(settings) if settings.growth == "terms_ground" else None
+        self._strayed = 0.0
         self._level, self._reason = np.inf, "no position"
         self._alarm = True  # until the first position is confirmed
         self._confirmed = 0
@@ -354,6 +439,7 @@ class Monitor:
         heading_deg: float | None = None,
         rotation_deg: float | None = None,
         scale: float | None = None,
+        zoom: float | None = None,
     ) -> Report:
         """Judge one frame.
 
@@ -368,12 +454,18 @@ class Monitor:
         growth by terms needs heading_deg, the compass heading odometry was computed with. It
         also uses variance, the (east, north) noise of this step, and what this frame's fix
         still needed: rotation_deg (true heading = heading_deg + rotation_deg) and scale (true
-        motion = scale * odometry).
+        motion = scale * odometry). terms_ground uses zoom as well, the change of scale that
+        odometry saw between the last frame and this one (see _Ground).
         """
         s = self.settings
         moved, added, guessed, unknown = self._read(motion, motion_ok, variance)
         if s.growth != "flat":
-            if self._turned(heading_deg):
+            turned = self._turned(heading_deg)
+            if self._ground is not None:
+                if motion_ok and not unknown:
+                    self._strayed += self._astray(moved, zoom, turned)
+                self._ground.add(zoom if motion_ok else None, turned)
+            if turned:
                 self._leg += bool(self._legs)
                 self._legs[self._leg] = _Leg(float(heading_deg), self._moved, s)
         self._last_step = moved
@@ -398,8 +490,12 @@ class Monitor:
             self._fix_flown = self._flown
             if self._legs and rotation_deg is not None and np.isfinite(rotation_deg):
                 self._legs[self._leg].rotations.append(float(rotation_deg))
-            if scale is not None and np.isfinite(scale):
+            measured = scale is not None and np.isfinite(scale) and scale > 0
+            if measured:
                 self._scales.append(float(scale))
+            if self._ground is not None:
+                # A match that reports no scale still says that the assumed one was good enough.
+                self._ground.match(float(scale) if measured else self._scale()[0])
 
         now = _Anchor(
             position,
@@ -410,6 +506,7 @@ class Monitor:
             self._variance,
             self._guessed,
             self._leg,
+            self._strayed,
             trusted=not s.model_runs or self._runs.chance <= 0.5,
         )
         bounds = [(float(radius_m), "filter"), (s.floor_m, "floor")]
@@ -434,6 +531,7 @@ class Monitor:
         motion_ok: bool,
         variance: Sequence[float] | None = None,
         heading_deg: float | None = None,
+        zoom: float | None = None,
     ) -> tuple[np.ndarray, float]:
         """(displacement, how wrong it may be) of the next step, before step() judges it.
 
@@ -449,7 +547,9 @@ class Monitor:
             return self._growth.carry(moved), growth
         turned = self._turned(heading_deg)
         leg = _Leg(float(heading_deg), self._moved, s) if turned else self._legs[self._leg]
-        return self._by_terms([(moved, leg)], added + self._wobble(moved, leg), missing)
+        watched = self._ground is not None and motion_ok and not unknown
+        astray = self._astray(moved, zoom, turned) if watched else 0.0
+        return self._by_terms([(moved, leg)], added + self._wobble(moved, leg), missing, astray)
 
     def _read(
         self, motion: Sequence[float], motion_ok: bool, variance: Sequence[float] | None
@@ -489,6 +589,15 @@ class Monitor:
             return 1.0, s.scale_limit
         return found[0], min(s.scale_wander + found[1], s.scale_share)
 
+    def _astray(self, step: np.ndarray, zoom: float | None, turned: bool) -> float:
+        """Metres by which ground that rose or fell may spoil this step, beyond the usual doubt.
+
+        The steps of one climb all err the same way, so these metres are simply added up.
+        """
+        stretch, doubt = self._scale()
+        beyond = self._ground.doubt(zoom, turned, stretch) - doubt
+        return max(beyond, 0.0) * float(np.linalg.norm(step))
+
     def _since(self, old: _Anchor) -> tuple[np.ndarray, float]:
         """(displacement by odometry since old, how wrong that may be)."""
         s = self.settings
@@ -502,14 +611,15 @@ class Monitor:
             start = old.moved if number == old.leg else self._legs[number].start
             end = self._legs[number + 1].start if number < self._leg else self._moved
             parts.append((end - start, self._legs[number]))
-        return self._by_terms(parts, self._variance - old.variance, missing)
+        astray = self._strayed - old.strayed
+        return self._by_terms(parts, self._variance - old.variance, missing, astray)
 
     def _by_terms(
-        self, parts: list[tuple[np.ndarray, _Leg]], variance: float, missing: float
+        self, parts: list[tuple[np.ndarray, _Leg]], variance: float, missing: float, astray: float
     ) -> tuple[np.ndarray, float]:
         """_since for displacements split by leg, with the summed variance of their steps."""
         stretch, scale_doubt = self._scale()
-        carried, turned, stretched, linked = np.zeros(2), 0.0, 0.0, 0.0
+        carried, turned, stretched, linked = np.zeros(2), 0.0, 0.0, astray
         for (east, north), leg in parts:
             bias, doubt = leg.bias()
             cos, sin = np.cos(bias), np.sin(bias)
@@ -529,7 +639,7 @@ class Monitor:
         """(gap between position and the old one carried here, how wrong the carried one may be)."""
         carried, growth = self._since(old)
         gap = float(np.linalg.norm(position - old.position - carried))
-        if self.settings.growth == "terms_root":
+        if self.settings.growth in ("terms_root", "terms_ground"):
             return gap, float(np.hypot(old.radius, growth))
         return gap, old.radius + growth
 
@@ -586,15 +696,18 @@ class Monitor:
             if back and np.linalg.norm(self._moved - back[-1].moved) > longest / 2:
                 old = back[-1]
                 self._growth.add(now.position - old.position, self._moved - old.moved)
+        # A position that odometry alone has carried here cannot be a witness about odometry.
+        supported = fixed or s.growth != "terms_ground"
         # Spacing positions out keeps memory fixed even when hovering.
-        if not self._anchors or self._flown - self._anchors[-1].flown >= longest / 200:
+        spaced = not self._anchors or self._flown - self._anchors[-1].flown >= longest / 200
+        if supported and spaced:
             self._anchors.append(now)
         # model_runs may have to reach past a false run for a trusted position.
         keep = longest * (2 if s.model_runs else 1)
         while len(self._anchors) > 1 and self._flown - self._anchors[1].flown >= keep:
             self._anchors.popleft()
-        held = [a.leg for a in (self._anchors[0], self._fresh, self._witness) if a]
-        oldest = min(held)
+        held = [a.leg for a in (*list(self._anchors)[:1], self._fresh, self._witness) if a]
+        oldest = min(held, default=self._leg)
         for number in [n for n in self._legs if n < oldest]:
             del self._legs[number]
 
@@ -674,11 +787,12 @@ def run_monitor(
     headings_deg: np.ndarray | None = None,
     rotations_deg: np.ndarray | None = None,
     scales: np.ndarray | None = None,
+    zooms: np.ndarray | None = None,
 ) -> tuple[np.ndarray, list[State], list[str]]:
     """(levels, states, reasons) for a whole recorded flight, one entry per frame.
 
     others holds one (positions, radii) pair per parallel filter. variances is (frames, 2).
-    rotations_deg and scales are nan where a frame has no fix.
+    rotations_deg and scales are nan where a frame has no fix, zooms where odometry saw none.
     """
     monitor = Monitor(settings)
     reports = [
@@ -694,6 +808,7 @@ def run_monitor(
             None if headings_deg is None else headings_deg[k],
             None if rotations_deg is None else rotations_deg[k],
             None if scales is None else scales[k],
+            None if zooms is None else zooms[k],
         )
         for k in range(len(positions))
     ]

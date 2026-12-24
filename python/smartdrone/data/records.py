@@ -249,6 +249,7 @@ def sensors(records: list[Record], missing_sigma_mps: float) -> dict[str, np.nda
         for name, key in (("rotations_deg", "rotation_deg"), ("scales", "scale"))
     }
     variances = np.diagonal(covs, axis1=1, axis2=2)
+    found["zooms"] = np.array([r.odom.zoom if r.odom.zoom else np.nan for r in records], float)
     return {"variances": variances, "headings_deg": np.array(headings, float)} | found
 
 

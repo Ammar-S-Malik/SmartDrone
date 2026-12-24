@@ -67,7 +67,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 90.0
@@ -79,7 +79,7 @@
               "flight": "invented",
               "frame": 1,
               "t": 7.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 92.0, "n": -4.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -185,7 +185,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 2.0, "n": 5.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 3.0}},
               "agl": null,
               "heading_deg": 90.0
@@ -288,7 +288,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -313,7 +313,7 @@
               "flight": "invented",
               "frame": 1,
               "t": 7.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 90.0
@@ -338,7 +338,7 @@
               "flight": "invented",
               "frame": 2,
               "t": 14.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 90.0
@@ -363,7 +363,7 @@
               "flight": "invented",
               "frame": 3,
               "t": 21.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 90.0
@@ -481,7 +481,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -506,7 +506,7 @@
               "flight": "invented",
               "frame": 1,
               "t": 7.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 90.0
@@ -531,7 +531,7 @@
               "flight": "invented",
               "frame": 2,
               "t": 14.0,
-              "odom": {"de": 0.0, "dn": 0.0, "cov": [0.0, 0.0, 0.0], "ok": false},
+              "odom": {"de": 0.0, "dn": 0.0, "cov": [0.0, 0.0, 0.0], "ok": false, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 90.0
@@ -638,7 +638,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -663,7 +663,7 @@
               "flight": "invented",
               "frame": 1,
               "t": 7.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 90.0
@@ -688,7 +688,7 @@
               "flight": "invented",
               "frame": 2,
               "t": 14.0,
-              "odom": {"de": 0.0, "dn": -90.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 0.0, "dn": -90.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 180.0
@@ -801,7 +801,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -826,7 +826,7 @@
               "flight": "invented",
               "frame": 1,
               "t": 7.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 95.0, "n": 6.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -928,7 +928,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -953,7 +953,7 @@
               "flight": "invented",
               "frame": 1,
               "t": 7.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 95.0, "n": 6.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 1.5}},
               "agl": null,
               "heading_deg": 90.0
@@ -1062,7 +1062,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -1087,7 +1087,7 @@
               "flight": "invented",
               "frame": 1,
               "t": 7.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 95.0, "n": 6.0, "cov": [400.0, 150.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -1195,7 +1195,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 0.0, "n": 0.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -1220,7 +1220,7 @@
               "flight": "invented",
               "frame": 1,
               "t": 7.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 92.0, "n": 3.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -1247,7 +1247,7 @@
               "flight": "invented",
               "frame": 2,
               "t": 14.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 180.0, "n": 2000.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -1356,7 +1356,7 @@
               "flight": "invented",
               "frame": 0,
               "t": 0.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 90.0
@@ -1368,7 +1368,7 @@
               "flight": "invented",
               "frame": 1,
               "t": 7.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 80.4, "n": -15.9, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
               "agl": null,
               "heading_deg": 90.0
@@ -1425,7 +1425,7 @@
               "flight": "invented",
               "frame": 2,
               "t": 14.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 177.0, "n": 5.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
               "agl": null,
               "heading_deg": 90.0
@@ -1485,7 +1485,7 @@
               "flight": "invented",
               "frame": 3,
               "t": 21.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 283.6, "n": 1.3, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
               "agl": null,
               "heading_deg": 90.0
@@ -1545,7 +1545,7 @@
               "flight": "invented",
               "frame": 4,
               "t": 28.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 353.4, "n": -9.4, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
               "agl": null,
               "heading_deg": 90.0
@@ -1605,7 +1605,7 @@
               "flight": "invented",
               "frame": 5,
               "t": 35.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 90.0
@@ -1662,7 +1662,7 @@
               "flight": "invented",
               "frame": 6,
               "t": 42.0,
-              "odom": {"de": 0.0, "dn": 0.0, "cov": [0.0, 0.0, 0.0], "ok": false},
+              "odom": {"de": 0.0, "dn": 0.0, "cov": [0.0, 0.0, 0.0], "ok": false, "zoom": null},
               "fix": {"e": 549.0, "n": 19.6, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -1721,7 +1721,7 @@
               "flight": "invented",
               "frame": 7,
               "t": 49.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 433.3, "n": 385.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": -9.0}},
               "agl": null,
               "heading_deg": 90.0
@@ -1781,7 +1781,7 @@
               "flight": "invented",
               "frame": 8,
               "t": 56.0,
-              "odom": {"de": 89.0, "dn": -4.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 89.0, "dn": -4.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 708.5, "n": 19.2, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 90.0
@@ -1840,7 +1840,7 @@
               "flight": "invented",
               "frame": 9,
               "t": 63.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 612.4, "n": 379.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 11.0}},
               "agl": null,
               "heading_deg": 90.0
@@ -1900,7 +1900,7 @@
               "flight": "invented",
               "frame": 10,
               "t": 70.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 699.0, "n": 386.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 11.0}},
               "agl": null,
               "heading_deg": 90.0
@@ -1960,7 +1960,7 @@
               "flight": "invented",
               "frame": 11,
               "t": 77.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 782.4, "n": 394.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 11.0}},
               "agl": null,
               "heading_deg": 90.0
@@ -2020,7 +2020,7 @@
               "flight": "invented",
               "frame": 12,
               "t": 84.0,
-              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 1071.4, "n": 6.6, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.5}},
               "agl": null,
               "heading_deg": 90.0
@@ -2080,7 +2080,7 @@
               "flight": "invented",
               "frame": 13,
               "t": 91.0,
-              "odom": {"de": 25.0, "dn": -75.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 25.0, "dn": -75.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 1105.0, "n": -70.0, "cov": [225.0, 0.0, 225.0], "quality": {}},
               "agl": null,
               "heading_deg": 180.0
@@ -2144,7 +2144,7 @@
               "flight": "invented",
               "frame": 14,
               "t": 98.0,
-              "odom": {"de": 0.0, "dn": -90.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 0.0, "dn": -90.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": null,
               "agl": null,
               "heading_deg": 180.0
@@ -2201,7 +2201,7 @@
               "flight": "invented",
               "frame": 15,
               "t": 105.0,
-              "odom": {"de": 0.0, "dn": -90.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+              "odom": {"de": 0.0, "dn": -90.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
               "fix": {"e": 1108.0, "n": -245.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": -3.0}},
               "agl": null,
               "heading_deg": 180.0
@@ -2565,7 +2565,7 @@
             "flight": "invented",
             "frame": 0,
             "t": 0.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": -0.8, "n": -7.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2574,7 +2574,7 @@
             "flight": "invented",
             "frame": 1,
             "t": 7.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 94.9, "n": 10.0, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2583,7 +2583,7 @@
             "flight": "invented",
             "frame": 2,
             "t": 14.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 160.3, "n": -3.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2592,7 +2592,7 @@
             "flight": "invented",
             "frame": 3,
             "t": 21.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 258.2, "n": -2.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2601,7 +2601,7 @@
             "flight": "invented",
             "frame": 4,
             "t": 28.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 344.5, "n": 0.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2610,7 +2610,7 @@
             "flight": "invented",
             "frame": 5,
             "t": 35.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 449.5, "n": -3.7, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2619,7 +2619,7 @@
             "flight": "invented",
             "frame": 6,
             "t": 42.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 527.4, "n": -4.8, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2628,7 +2628,7 @@
             "flight": "invented",
             "frame": 7,
             "t": 49.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 616.9, "n": -16.3, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2637,7 +2637,7 @@
             "flight": "invented",
             "frame": 8,
             "t": 56.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 722.7, "n": -13.3, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2646,7 +2646,7 @@
             "flight": "invented",
             "frame": 9,
             "t": 63.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 824.0, "n": 8.6, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2655,7 +2655,7 @@
             "flight": "invented",
             "frame": 10,
             "t": 70.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 876.0, "n": 3.3, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2664,7 +2664,7 @@
             "flight": "invented",
             "frame": 11,
             "t": 77.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 976.8, "n": 0.4, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2673,7 +2673,7 @@
             "flight": "invented",
             "frame": 12,
             "t": 84.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 1080.5, "n": -23.9, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2682,7 +2682,7 @@
             "flight": "invented",
             "frame": 13,
             "t": 91.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 1167.2, "n": -3.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2691,7 +2691,7 @@
             "flight": "invented",
             "frame": 14,
             "t": 98.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 1271.5, "n": -14.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2700,7 +2700,7 @@
             "flight": "invented",
             "frame": 15,
             "t": 105.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 1358.9, "n": -13.2, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2709,7 +2709,7 @@
             "flight": "invented",
             "frame": 16,
             "t": 112.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 1436.0, "n": -10.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2718,7 +2718,7 @@
             "flight": "invented",
             "frame": 17,
             "t": 119.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 1547.4, "n": 6.8, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2727,7 +2727,7 @@
             "flight": "invented",
             "frame": 18,
             "t": 126.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 1649.2, "n": 7.7, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2736,7 +2736,7 @@
             "flight": "invented",
             "frame": 19,
             "t": 133.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": {"e": 1720.1, "n": 10.1, "cov": [225.0, 0.0, 225.0], "quality": {"rotation_deg": 2.0}},
             "agl": null,
             "heading_deg": 90.0
@@ -2745,7 +2745,7 @@
             "flight": "invented",
             "frame": 20,
             "t": 140.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0
@@ -2754,7 +2754,7 @@
             "flight": "invented",
             "frame": 21,
             "t": 147.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0
@@ -2763,7 +2763,7 @@
             "flight": "invented",
             "frame": 22,
             "t": 154.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0
@@ -2772,7 +2772,7 @@
             "flight": "invented",
             "frame": 23,
             "t": 161.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0
@@ -2781,7 +2781,7 @@
             "flight": "invented",
             "frame": 24,
             "t": 168.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0
@@ -2790,7 +2790,7 @@
             "flight": "invented",
             "frame": 25,
             "t": 175.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0
@@ -2799,7 +2799,7 @@
             "flight": "invented",
             "frame": 26,
             "t": 182.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0
@@ -2808,7 +2808,7 @@
             "flight": "invented",
             "frame": 27,
             "t": 189.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0
@@ -2817,7 +2817,7 @@
             "flight": "invented",
             "frame": 28,
             "t": 196.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0
@@ -2826,7 +2826,7 @@
             "flight": "invented",
             "frame": 29,
             "t": 203.0,
-            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true},
+            "odom": {"de": 90.0, "dn": 0.0, "cov": [4.0, 0.0, 4.0], "ok": true, "zoom": null},
             "fix": null,
             "agl": null,
             "heading_deg": 90.0

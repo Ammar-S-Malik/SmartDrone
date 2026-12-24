@@ -52,7 +52,7 @@ RECOVERY_M = 5000.0
 USABLE_PCT = 10.0  # availability without a fault, below which a clean row means nothing
 WHOLE_FLIGHT_RUNS = 4  # faults that last the whole flight have no place to vary
 MONITOR_OPTIONS = ("fit_growth", "model_runs", "independent_exit")
-GROWTHS = ("flat", "terms", "terms_root")
+GROWTHS = ("flat", "terms", "terms_root", "terms_ground")
 FALSE_FIX_M = 60.0  # five standard deviations of the invented fixes
 UNBROKEN = "nothing broken"
 

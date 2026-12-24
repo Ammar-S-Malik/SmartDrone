@@ -34,7 +34,7 @@ import rasterio
 from locate_frames import attempt, choose
 from smartdrone.data import flight_config
 from smartdrone.data.flight_config import FlightConfig
-from smartdrone.data.records import FIX_SIGMA_M, Fix, MotionReader, Odometry, Record
+from smartdrone.data.records import FIX_SIGMA_M, Fix, MotionReader, Odometry, Record, known
 from smartdrone.data.uav_visloc import Frame, load_frames, load_truth
 from smartdrone.eval.metrics import Run, evaluate
 from smartdrone.fusion.calibration import Calibration, Calibrator, first_leg
@@ -89,7 +89,8 @@ class Live:
         step = motion(before[0], points0, frame, points1, gsd0, gsd1=gsd1)
         if not step.ok:
             return Odometry(0.0, 0.0, (0.0, 0.0, 0.0), False)
-        return Odometry(step.de, step.dn, (step.var_e, 0.0, step.var_n), True)
+        cov = (step.var_e, 0.0, step.var_n)
+        return Odometry(step.de, step.dn, cov, True, known(step, "zoom"))
 
     def retrieve(self, frame: Frame) -> Candidates:
         cells = self._embed([self._frame_tile(frame, self._gsd(frame), self._tile_m)])
@@ -131,9 +132,8 @@ class Replay:
         row = self._steps.loc[frame.index]
         if not row.ok:
             return Odometry(0.0, 0.0, (0.0, 0.0, 0.0), False)
-        return Odometry(
-            float(row.de), float(row.dn), (float(row.var_e), 0.0, float(row.var_n)), True
-        )
+        cov = (float(row.var_e), 0.0, float(row.var_n))
+        return Odometry(float(row.de), float(row.dn), cov, True, known(row, "zoom"))
 
     def retrieve(self, frame: Frame) -> Candidates:
         rows = self._saved[frame.index].sort_values("rank")
@@ -201,7 +201,7 @@ def navigate(
         step = timed("odometry", front.odometry, frame)
         record = Record(flight, frame.index, frame.t, step, None, frame.height_m, frame.phi1_deg)
         moved, cov, _ = motion.step(record)
-        sensed = {"variance": np.diag(cov), "heading_deg": record.heading_deg}
+        sensed = {"variance": np.diag(cov), "heading_deg": record.heading_deg, "zoom": step.zoom}
         # Where the aircraft should be now, before looking at the map. How far off that may be
         # comes from the monitor, so the search covers all that the monitor would allow.
         ahead, growth = monitor.ahead(moved, step.ok, **sensed)
@@ -282,7 +282,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--growth",
-        choices=("flat", "terms", "terms_root"),
+        choices=("flat", "terms", "terms_root", "terms_ground"),
         default="terms_root",
         help="how the monitor lets odometry error grow (see integrity/monitor.py)",
     )

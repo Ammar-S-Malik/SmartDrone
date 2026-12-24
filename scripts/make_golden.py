@@ -66,6 +66,8 @@ MONITOR_SETTINGS = (
 TERMS = ("growth", "step_sigma_m", "turn_deg", "leg_fixes", "leg_memory", "wide_deg")
 TERMS += ("wander_deg", "rotation_sigma_deg", "scale_share", "scale_wander", "scale_sigma")
 TERMS += ("scale_limit",)
+GROUND = TERMS + ("zoom_memory", "zoom_fewest", "zoom_sigma", "zoom_shared", "zoom_missing")
+GROUND += ("zoom_fixes",)
 FIT = ("fit_growth", "fit_samples", "fit_least", "fit_quantile", "fit_smallest", "fit_limits")
 RUNS = ("model_runs", "run_enter", "run_leave", "run_area_m2", "fix_sigma_m")
 EXIT = ("independent_exit", "footprint_m", "independent_m")
@@ -270,7 +272,7 @@ def place(given: dict) -> tuple[tuple[float, float], float]:
 def answer_monitor(given: dict):
     settings = {n: tuple(v) if isinstance(v, list) else v for n, v in given["settings"].items()}
     monitor, rows = Monitor(MonitorSettings(**settings)), []
-    optional = ("fix", "variance", "heading_deg", "rotation_deg", "scale")
+    optional = ("fix", "variance", "heading_deg", "rotation_deg", "scale", "zoom")
     for frame in given["frames"]:
         report = monitor.step(
             *place(frame),
@@ -950,6 +952,45 @@ def survey() -> list[dict]:
     return shifted(rows, range(38, 42), 280.0)
 
 
+def climb() -> list[dict]:
+    """East over flat ground, then up a hill where nothing matches, and on along its top.
+
+    The camera is a little tilted, so level ground already shows a change of scale of 0.8% per
+    step. The hill takes away a quarter of the height in 12 steps. Every step is then measured too
+    long, and the position follows it, until the map matches again.
+    """
+    rng = np.random.default_rng(12)
+    near = np.interp(np.arange(50), [24, 36], [1.0, 0.75])  # height above ground, 1 at the start
+    slip, noise = rng.normal(0, 3, (50, 2)), rng.normal(0, 4, (50, 2))
+    zoom = 0.992 * near / np.r_[1.0, near[:-1]] + rng.normal(0, 0.002, 50)
+    turns, scales = rng.normal(0, 1, 50), near * rng.normal(1, 0.01, 50)
+    motion = np.c_[90 / near, np.zeros(50)] + slip
+    truth, rows = np.c_[90.0 * np.arange(1, 51), np.zeros(50)], []
+    position = truth[0]
+    for k in range(50):
+        fixed = not 24 < k < 40
+        position = truth[k] + noise[k] if fixed else position + motion[k]
+        rows.append(
+            {
+                "frame": k,
+                "position": position.round(1).tolist(),
+                "radius_m": 26.0,
+                "motion": motion[k].round(1).tolist(),
+                "motion_ok": True,
+                "fixed": fixed,
+                "variance": [9.0, 12.0],
+                "heading_deg": 90.0,
+                "rotation_deg": round(turns[k], 1) if fixed else None,
+                "scale": round(scales[k], 3) if fixed else None,
+                "zoom": round(zoom[k], 4),
+            }
+        )
+    changed(rows, (0, 11, 30), zoom=None)
+    changed(rows, (20,), motion_ok=False, motion=[0.0, 0.0], zoom=None)
+    changed(rows, range(46, 50), heading_deg=180.0)  # only the compass, to test a turn's step
+    return rows
+
+
 def monitor_options() -> dict:
     def given(rows, reads, **settings):
         chosen = MonitorSettings(alert_limit_m=200.0, **settings)
@@ -997,6 +1038,13 @@ def monitor_options() -> dict:
                 "The same flight, with independent terms and those at right angles joined as the "
                 "root of squares.",
                 given(survey(), TERMS, growth="terms_root"),
+            ),
+            case(
+                "growth_terms_ground",
+                "A hill from frame 25 to 36, no matches from 25 to 39, and every step up there "
+                "measured too long. zoom is the change of scale since the last frame, null where "
+                "odometry saw none.",
+                given(climb(), GROUND, growth="terms_ground"),
             ),
             refused(
                 "terms_need_a_heading",

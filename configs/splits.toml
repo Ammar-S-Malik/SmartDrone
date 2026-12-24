@@ -1,0 +1,60 @@
+# Which UAV-VisLoc flight is used for what. Split by flight, never by frame: neighbouring
+# frames overlap. Flights over the same ground stay on the same side of the split too.
+#
+# "03" is a flight of the original set and "x03" one of the extended set (Zenodo 24442075).
+# Where both exist they are the same flight: use one copy. The original is better, because the
+# extended set crops each frame to about a third of its ground. Only 03 and x03 have been
+# compared by us (identical tables). The other pairs are assumed from the numbering, so run
+# smartdrone.data.overlap once both copies are on disk.
+#
+# Chosen from place, date and published descriptions, not from any result of ours.
+
+# Debugging and tuning.
+development = ["01", "x01", "03", "x03"]
+
+# Fitting probabilities and scales, nothing else.
+calibration = [
+    "02", "x02",
+    "04", "x04",
+    "x07",
+    "x12", "x13", "x14", "x15",     # one place, two days, so closer to one flight than to four
+]
+
+# Final numbers only.
+test = [
+    "05", "x05",
+    "06", "x06",                    # see bad_reference
+    # Four flights on two days whose paths come within 23 m of each other, so none of them
+    # may be used for calibration. 08 is a known failure.
+    "08", "x08", "09", "x09", "x16", "x17",
+    "10", "x10",
+    "11", "x11",                    # the first two frames are kilometres from the rest
+]
+
+[excluded]
+# Reported by GeoAnchor, not confirmed by us (the original 07 is not on disk).
+07 = "no heading or attitude"
+# Seen in the extended set's own tables. x18 is where the original 07 was flown.
+x18 = "no roll or pitch"
+x19 = "no roll, pitch or time of day"
+x20 = "no roll, pitch or time of day"
+x21 = "no roll, pitch or time of day"
+# Reported by GeoAnchor and stated in the extended set's description.
+x22 = "cropped from an orthophoto, not a real flight"
+x23 = "cropped from an orthophoto, not a real flight"
+x24 = "cropped from an orthophoto, not a real flight"
+x25 = "cropped from an orthophoto, not a real flight"
+x26 = "cropped from an orthophoto, not a real flight"
+x27 = "cropped from an orthophoto, not a real flight"
+x28 = "cropped from an orthophoto, not a real flight"
+x29 = "cropped from an orthophoto, not a real flight"
+x30 = "cropped from an orthophoto, not a real flight"
+
+# Stretches whose recorded positions are wrong, as the numbers in the file names, inclusive.
+# Not to be scored: this is not our error.
+[bad_reference]
+# GeoAnchor reports frames 92-183 as about 360 m off; NOT confirmed by us. If it counts from
+# zero, those are files 0093 to 0184. That fits x06: 0093 to 0098 are missing, and in order
+# of time its only jump, 376 m where steps are about 60 m, comes right after 0184.
+06 = [93, 184]
+x06 = [93, 184]

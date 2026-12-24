@@ -6,18 +6,33 @@ badly wrong with high confidence. This project builds an **integrity monitor** f
 every frame it reports a radius the true position should be inside, and it aims to raise an
 alarm before the position becomes dangerously wrong.
 
-**Status:** the whole loop runs on recorded flights, and has been tried on two development flights.
-Scored from the frame where GPS is lost, with an alert limit of 200 m:
+## Result
 
-| | Flight 03 | Flight 01, harder ground |
-|---|---|---|
-| Median position error | 6.6 m | 18.7 m |
-| Frames where the monitor allows the position to be used | 96.6% | 34.0% |
-| The same at a limit of 100 m | 85.7% | 22.6% |
-| Frames over the limit without an alarm | 0% | 0% |
+**The navigation works on some new flights. The main claim, that the monitor beats simpler ways of
+claiming a radius, did not hold.** The settings and the rule for success were
+[fixed beforehand](docs/test_protocol.md), and each test flight was run once.
 
-These are not test results: the system was designed on these two flights. The test flights have not
-been run, so whether the monitor helps on new flights is still open. The [write-up](docs/writeup.md) has the details and the weaknesses, and the
+The whole loop on recorded flights, scored from the frame where GPS is lost, with an alert limit of
+200 m:
+
+| | 03, built on | 01, built on | 05, test | 06, test | 08 and 10, test |
+|---|---|---|---|---|---|
+| Median position error | 6.6 m | 18.7 m | 16.1 m | 9.5 m | could not start |
+| Frames where the monitor allows the position to be used | 96.6% | 34.0% | 40.0% | 46.0% | 0% |
+| Frames over the limit without an alarm | 0% | 0% | **2.1%** | 0% | – |
+
+- **No better than a simpler rule.** The particle filter also claims a radius of its own. Widened until it
+  is available as often as the monitor, it had no dangerous frame on the test flights. The monitor had one.
+  Here both work on the same recorded filter output. The live run in the table filters anew and had nine.
+- **A real error was missed.** On flight 05 the position was up to 482 m off, and the alarm came 55 s late.
+  The likely cause is rising ground, which spoils map matching and motion tracking at the same time.
+- **Against wrong map matches put in on purpose** the monitor had about a quarter of the dangerous frames
+  that the filters' own radii had at the same availability. With two flights that is not certain.
+- **Two of the four test flights could not be flown**, because too few images matched the map at the start.
+
+![Error and claimed radius on test flight 05](docs/figures/radius_x05.png)
+
+The [write-up](docs/writeup.md) has the details and the weaknesses, and the
 [design document](docs/design.md) explains each part.
 
 ## Setup

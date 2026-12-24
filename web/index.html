@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page may load the scripts beside it and nothing else. It sends nothing anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' file:; img-src data:">
+<link rel="icon" href="data:,">
+<title>SmartDrone flight replay</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --muted: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11, 11, 11, .12);
+  --estimate: #257de0; --odometry: #f47230; --filter: #00b894;
+  --nominal: #0aac23; --coasting: #fbb315; --recovering: #f18a59; --lost: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --muted: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, .14);
+    --estimate: #338ced; --odometry: #e76624; --filter: #00a888;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+button, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; min-height: 40px; padding: 6px 12px; cursor: pointer; }
+button:hover, select:hover { border-color: var(--muted); }
+:focus-visible, .choice label:focus-within { outline: 3px solid var(--estimate); outline-offset: 2px; }
+
+.choices { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.choice { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.choice legend { float: left; margin-right: 8px; padding: 0; font-weight: 600; }
+.choice label { position: relative; background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.choice label:has(:checked) { border: 2px solid var(--ink); padding: 7px 11px; font-weight: 600; }
+
+/* The state, and that a fault was put in, stay in view while the page scrolls. */
+#banner { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: 58px; padding: 8px 12px; border-radius: 10px; background: var(--surface); border: 2px solid var(--state, var(--border)); }
+#banner p { flex: 1 1 300px; }
+.tag { font-weight: 700; letter-spacing: .03em; border-radius: 6px; padding: 4px 10px; white-space: nowrap; border: 2px solid var(--ink); }
+#state { background: var(--state); border-color: var(--state); color: #0b0b0b; min-width: 142px; text-align: center; }
+#state[data-state="L"] { color: #fff; }
+#state[data-state="X"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+#injected[data-on] { background: var(--ink); color: var(--surface); }
+[data-state="N"] { --state: var(--nominal); } [data-state="C"] { --state: var(--coasting); }
+[data-state="R"] { --state: var(--recovering); } [data-state="L"] { --state: var(--lost); }
+[data-state="X"] { --state: var(--ink); }
+
+#top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) 340px; }
+#side { display: grid; gap: 12px; align-content: start; min-width: 0; }
+#mapcard { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+#mapbox { position: relative; flex: 1; min-height: 430px; }
+#map { position: absolute; width: 100%; height: 100%; display: block; }
+#view { position: absolute; top: 10px; right: 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+#mapcard .legend { padding: 8px 12px; border-top: 1px solid var(--border); }
+svg text { fill: var(--ink); font-size: 12px; }
+svg .soft { fill: var(--muted); }
+.halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.track { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+.item { display: grid; grid-template-columns: 22px 1fr; gap: 0 8px; }
+.item + .item { margin-top: 10px; }
+.item b { font-weight: 600; }
+.item span { grid-column: 2; font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 5px 6px; border-bottom: 1px solid var(--grid); font-weight: 400; vertical-align: bottom; }
+th:first-child { text-align: left; padding-left: 0; }
+thead th { color: var(--muted); font-size: 13px; }
+#score { margin-bottom: 8px; }
+#score td { font-weight: 600; }
+
+#play { min-width: 96px; font-weight: 600; }
+#clock { font-variant-numeric: tabular-nums; margin-left: auto; }
+/* The bar starts and ends where the chart's plot does, so both share one time axis. */
+#scrub { position: relative; height: 40px; margin: 6px 10px 0 44px; }
+#strip { position: absolute; inset: 13px 0 auto; width: 100%; height: 14px; border-radius: 3px; display: block; }
+#seek { position: absolute; left: -9px; width: calc(100% + 18px); height: 40px; margin: 0; background: none; appearance: none; cursor: pointer; }
+#seek::-webkit-slider-runnable-track { height: 40px; background: none; }
+#seek::-webkit-slider-thumb { appearance: none; width: 18px; height: 32px; margin-top: 4px; border-radius: 6px; background: var(--ink); border: 3px solid var(--surface); }
+#seek::-moz-range-track { height: 40px; background: none; }
+#seek::-moz-range-thumb { width: 12px; height: 26px; border-radius: 6px; background: var(--ink); border: 3px solid var(--surface); }
+#chartbox { position: relative; }
+#chart { display: block; width: 100%; height: 236px; touch-action: pan-y; cursor: crosshair; }
+#tip { position: absolute; top: 8px; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); white-space: nowrap; }
+.columns { columns: 3 300px; column-gap: 28px; }
+.columns div { break-inside: avoid; padding-bottom: 12px; }
+.columns h3 { font-size: 15px; margin: 0 0 2px; }
+summary { cursor: pointer; min-height: 28px; font-weight: 600; }
+.scroll { max-height: 360px; overflow: auto; margin-top: 8px; }
+.scroll thead th { position: sticky; top: 0; background: var(--surface); }
+kbd { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--axis); border-radius: 4px; padding: 0 5px; }
+
+@media (max-width: 860px) {
+  main { padding: 10px; gap: 10px; }
+  /* Play and the time bar come right under the map. */
+  #top { display: contents; }
+  #mapcard { order: 1; } #timeline { order: 2; } #side { order: 3; } #about, #details { order: 4; }
+  #mapbox { min-height: 330px; }
+  /* Room for the longest text, so that the map does not jump when the state changes. */
+  #banner { min-height: 114px; align-content: start; font-size: 14px; }
+  #banner p { flex-basis: 100%; order: 1; }
+  .tag { padding: 2px 8px; font-size: 13px; letter-spacing: 0; }
+  #state { min-width: 0; }
+  #scrub { margin-left: 36px; }
+  .keys { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>SmartDrone flight replay</h1>
+    <p class="muted">A drone without GPS finds its place by matching camera pictures to a satellite map. This page replays a recorded flight and shows how sure the system was, and how wrong.</p>
+  </header>
+  <p id="empty" class="card">No flight data was found. Make it with <code>uv run python scripts/export_replay.py data/raw/uav_visloc_sample 03</code> and reload this page.</p>
+
+  <div id="controls" class="choices" hidden>
+    <fieldset class="choice" id="flights"><legend>Flight</legend></fieldset>
+    <fieldset class="choice" id="runs"><legend>Run</legend></fieldset>
+    <fieldset class="choice" id="limits"><legend>Alert limit</legend></fieldset>
+  </div>
+  <div id="banner" hidden>
+    <span id="state" class="tag"></span><span id="injected" class="tag"></span><p id="meaning"></p>
+  </div>
+
+  <div id="top" hidden>
+    <div id="mapcard" class="card">
+      <div id="mapbox">
+        <svg id="map" role="img" aria-label="Map of the flight. The same values are listed under Now."></svg>
+        <button id="view" aria-pressed="false">Whole flight</button>
+      </div>
+      <div class="legend" id="maplegend"></div>
+    </div>
+    <div id="side">
+      <div class="card"><h2 id="nowtitle">Now</h2><div id="now"></div></div>
+      <div class="card"><h2 id="scoretitle"></h2><table id="score"></table><p id="verdict"></p></div>
+    </div>
+  </div>
+
+  <div id="timeline" class="card" hidden>
+    <div class="row">
+      <button id="play">▶ Play</button>
+      <button id="alarm">Next alarm</button>
+      <button id="fault">Go to fault</button>
+      <label>Speed <select id="speed">
+        <option value="10">10×</option><option value="30" selected>30×</option>
+        <option value="60">60×</option><option value="120">120×</option>
+      </select></label>
+      <span id="clock"></span>
+    </div>
+    <div id="scrub">
+      <svg id="strip" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <input id="seek" type="range" min="0" step="any" value="0" aria-label="Time in the flight">
+    </div>
+    <div class="legend" id="striplegend"></div>
+    <h2 style="margin-top: 14px">Circle radius against actual error, in metres</h2>
+    <div class="legend" id="chartlegend"></div>
+    <div id="chartbox">
+      <svg id="chart" role="img" aria-label="Circle radius and actual error over the flight. The same values are in the table below."></svg>
+      <div id="tip" hidden></div>
+    </div>
+  </div>
+
+  <section id="about" class="card" hidden>
+    <h2>How to read this</h2>
+    <div class="columns">
+      <div><h3>The circle</h3><p>At every frame the monitor gives a radius, and the true position should be inside that circle. It compares where the map matches say the drone is with where its measured motion says it should be. If the two disagree, or the drone has flown far since they agreed, the circle grows.</p></div>
+      <div><h3>The alarm</h3><p>The alert limit is the largest error the mission can live with. When the circle is larger than the limit, the alarm is on (LOST or RECOVERING). An alarm is honest, not a failure. The failure is a position beyond the limit with no alarm: WRONG, NO ALARM. A system that always alarms never fails and is never useful, so both numbers are shown together.</p></div>
+      <div><h3>What the monitor cannot see</h3><p>A map that is shifted as a whole. Every match is then wrong by the same amount, so the matches agree with each other. Motion says how far the drone moved and not where it is, so it agrees too. The circle stays small around the wrong place and no alarm comes. Only a second map or another sensor could show it. A run of wrong matches longer than the monitor looks back is missed in the same way.</p></div>
+      <div><h3>The two runs</h3><p id="runtext"></p></div>
+      <div><h3>The other alert limits</h3><p id="limittext"></p></div>
+      <div><h3>Where the data comes from</h3><p id="sourcetext"></p></div>
+    </div>
+  </section>
+
+  <details id="details" class="card" hidden><summary>Table of values<span class="keys"> and keyboard shortcuts</span></summary>
+    <p class="keys muted"><kbd>Space</kbd> play or pause, <kbd>←</kbd> <kbd>→</kbd> one frame, with <kbd>Shift</kbd> ten, <kbd>Home</kbd> <kbd>End</kbd> start and end, <kbd>N</kbd> next alarm, <kbd>F</kbd> fault, <kbd>W</kbd> whole flight</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Table of values"><table id="values"></table></div>
+  </details>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+
+<script>
+"use strict";
+const flights = [];
+const addFlight = data => flights.push(data);  // each data file calls this once
+</script>
+<!-- One line per flight, made by scripts/export_replay.py. -->
+<script src="data/03.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let flight, run, limit;           // what is shown
+let time = 0, playing = false;    // seconds since the first frame
+let whole = false, spans = [];    // the map view, and how many metres it spans at each frame
+
+// ---------- small helpers ----------
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+function svg(tag, attrs = {}, ...children) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+const metres = v => v >= 1000 ? (v / 1000).toFixed(1) + " km" : Math.round(v) + " m";
+const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const last = () => flight.t.length - 1;
+const seconds = k => flight.t[k] - flight.t[0];
+function frameAt(s) {  // the last frame at or before that time
+  let low = 0, high = last();
+  while (low < high) { const mid = Math.ceil((low + high) / 2); if (seconds(mid) <= s) low = mid; else high = mid - 1; }
+  return low;
+}
+
+// ---------- what a frame means ----------
+const STATES = {  // by the letter the data file uses; X is worked out here
+  N: { word: "NOMINAL", icon: "✓", colour: "var(--nominal)", note: "circle inside the limit" },
+  C: { word: "COASTING", icon: "◐", colour: "var(--coasting)", note: "inside the limit, no recent map match" },
+  R: { word: "RECOVERING", icon: "↻", colour: "var(--recovering)", note: "alarm, waiting for proof" },
+  L: { word: "LOST", icon: "▲", colour: "var(--lost)", note: "alarm" },
+  X: { word: "WRONG, NO ALARM", icon: "✕", colour: "var(--ink)", note: "" },
+};
+const within = radius => radius !== null && radius <= limit;
+// Beyond the limit while claiming not to be: the failure that counts.
+const missed = (k, radius) => within(radius) && run.error[k] > limit;
+function stateAt(k) {
+  const own = run.state[k];
+  if (missed(k, run.radius[k])) return "X";
+  if (within(run.radius[k])) return "NC".includes(own) ? own : "N";
+  return limit === flight.monitor_limit_m ? own : "L";  // the monitor's own word fits its own limit only
+}
+const isAlarm = k => "LR".includes(stateAt(k));
+function stretches(value) {  // [first, last, value] of every run of frames with the same value
+  const found = [];
+  for (let k = 0; k <= last(); k++) {
+    const v = value(k), before = found.at(-1);
+    if (before && before[2] === v) before[1] = k; else found.push([k, k, v]);
+  }
+  return found;
+}
+const inFault = k => run.fault && k >= run.fault.first && k <= run.fault.last;
+function meaning(k) {
+  const radius = run.radius[k], circle = radius === null ? "" : metres(radius);
+  const text = {
+    N: `The true position should be within ${circle} of the estimate. That is inside the ${limit} m limit.`,
+    C: `No recent map match, so motion alone carries the position. It should still be within ${circle}.`,
+    R: "Alarm. The map matches agree again, but it takes more of them before they are believed.",
+    L: radius === null ? "Alarm. There is nothing to promise yet." : `Alarm. The circle is ${circle}, over the ${limit} m limit: do not rely on this position.`,
+    X: `The estimate is ${metres(run.error[k])} off, but the circle says ${circle} and there is no alarm.`,
+  }[stateAt(k)];
+  return (k < flight.gps_frames ? "GPS still works on this first leg. " : "") + text;
+}
+
+// ---------- marks: each has its own shape, so colour is never the only clue ----------
+const COLOUR = { estimate: "var(--estimate)", odometry: "var(--odometry)", filter: "var(--filter)" };
+function shape(name) {
+  const ring = { stroke: "var(--surface)", "stroke-width": 2 };
+  if (name === "truth") return svg("path", { d: "M0-8L7 0L0 8L-7 0Z", fill: "var(--ink)", ...ring });
+  if (name === "odometry") return svg("rect", { x: -6, y: -6, width: 12, height: 12, rx: 2, fill: COLOUR.odometry, ...ring });
+  if (name === "filter") return svg("circle", { r: 7, fill: "none", stroke: COLOUR.filter, "stroke-width": 3 });
+  return svg("circle", { r: 6, fill: COLOUR.estimate, ...ring });
+}
+const icon = name => svg("svg", { width: 20, height: 20, viewBox: "-10 -10 20 20", "aria-hidden": "true" }, shape(name));
+const line = attrs => svg("svg", { width: 22, height: 12, "aria-hidden": "true" }, svg("line", { x1: 1, x2: 21, y1: 6, y2: 6, "stroke-width": 2, ...attrs }));
+const LIMIT_LINE = { stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "6 4" };
+const hatch = id => svg("defs", {}, svg("pattern", { id, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" },
+  svg("line", { y2: 6, stroke: "var(--muted)", "stroke-width": 2 })));
+
+// ---------- map ----------
+const layers = {}, marks = {};
+// Path commands per frame, so a track up to frame k is a slice.
+const pieces = ({ e, n }) => e.map((x, k) => x === null ? "" : (k && e[k - 1] !== null ? "L" : "M") + x + " " + n[k]);
+function buildMap() {
+  $("map").replaceChildren();
+  for (const name of ["grid", "tracks", "rings", "marks", "chrome"]) $("map").append(layers[name] = svg("g"));
+  marks.paths = { truth: pieces(flight.truth), odometry: pieces(flight.odometry), estimate: pieces(run) };
+  const track = (colour, width, more = {}) => svg("path", { class: "track", stroke: colour, style: `stroke-width:${width}`, ...more });
+  marks.tracks = { truth: track("var(--ink)", 7, { "stroke-opacity": .3 }), odometry: track(COLOUR.odometry, 2), estimate: track(COLOUR.estimate, 2.5) };
+  layers.tracks.append(track("var(--ink)", 1.5, { "stroke-opacity": .3, d: marks.paths.truth.join("") }), ...Object.values(marks.tracks));
+  marks.circle = svg("circle", { fill: COLOUR.estimate, "fill-opacity": .1, stroke: COLOUR.estimate, "stroke-width": 2.5 });
+  marks.limit = svg("circle", { fill: "none", ...LIMIT_LINE });
+  marks.own = svg("circle", { fill: "none", stroke: COLOUR.filter, "stroke-width": 2.5 });
+  marks.limitText = svg("text", { class: "halo soft", "text-anchor": "middle" });
+  marks.gap = svg("line", { stroke: "var(--ink)", "stroke-width": 2 });
+  marks.gapText = svg("text", { class: "halo", "text-anchor": "middle", "font-weight": 700 });
+  layers.rings.append(marks.limit, marks.circle, marks.own, marks.limitText);
+  layers.marks.append(marks.gap);
+  for (const name of ["odometry", "estimate", "truth"]) layers.marks.append(marks[name] = svg("g", {}, shape(name)));
+  marks.away = svg("text", { class: "halo" });
+  layers.marks.append(marks.away, marks.gapText);
+}
+// How far the map reaches at each frame: enough for the circle and the error, smoothed so that it
+// glides. It does not depend on the alert limit, so choosing another limit changes only the ring.
+function planView() {
+  const need = run.radius.map((radius, k) => clamp(2.5 * Math.max(radius ?? 0, run.error[k] ?? 0), 700, 2200));
+  const near = (list, k) => list.slice(Math.max(0, k - 6), k + 7);
+  const wide = need.map((_, k) => Math.max(...near(need, k)));
+  spans = wide.map((_, k) => near(wide, k).reduce((a, b) => a + b) / near(wide, k).length);
+}
+function drawMap(k, part) {  // part: how far between frame k and the next
+  const width = $("map").clientWidth, height = $("map").clientHeight;
+  if (!width) return;
+  const mix = list => { const a = list[k], b = list[Math.min(k + 1, last())]; return a === null || b === null ? a : a + (b - a) * part; };
+  let cx = mix(flight.truth.e), cy = mix(flight.truth.n), scale = Math.min(width, height) / mix(spans);
+  if (whole) {
+    const { e, n } = flight.truth, [w, x, s, y] = [Math.min(...e), Math.max(...e), Math.min(...n), Math.max(...n)];
+    cx = (w + x) / 2; cy = (s + y) / 2; scale = Math.min((width - 60) / (x - w), (height - 110) / (y - s));
+  }
+  const X = e => width / 2 + (e - cx) * scale, Y = n => height / 2 - (n - cy) * scale;
+  layers.tracks.setAttribute("transform", `translate(${width / 2} ${height / 2}) scale(${scale} ${-scale}) translate(${-cx} ${-cy})`);
+  for (const [name, path] of Object.entries(marks.tracks)) path.setAttribute("d", marks.paths[name].slice(0, k + 1).join(""));
+
+  // A plain grid, a scale bar and north, because the map picture itself may not be shared.
+  const step = [50, 100, 200, 500, 1000, 2000, 5000].find(s => s * scale >= 60) || 10000;
+  let lines = "";
+  for (let e = Math.ceil((cx - width / 2 / scale) / step) * step; X(e) < width; e += step) lines += `M${X(e)} 0V${height}`;
+  for (let n = Math.ceil((cy - height / 2 / scale) / step) * step; Y(n) > 0; n += step) lines += `M0 ${Y(n)}H${width}`;
+  layers.grid.replaceChildren(svg("path", { d: lines, stroke: "var(--grid)" }));
+  layers.chrome.replaceChildren(
+    svg("path", { d: `M14 ${height - 18}v6h${step * scale}v-6`, fill: "none", stroke: "var(--ink)", "stroke-width": 2 }),
+    svg("text", { x: 14, y: height - 24, class: "halo" }, metres(step)),
+    svg("path", { d: "M24 14L31 32L24 28L17 32Z", fill: "var(--ink)" }), svg("text", { x: 24, y: 47, class: "halo", "text-anchor": "middle", "font-weight": 700 }, "N"));
+
+  const put = (node, x, y) => node.setAttribute("transform", `translate(${x} ${y})`);
+  const tx = X(mix(flight.truth.e)), ty = Y(mix(flight.truth.n));
+  put(marks.truth, tx, ty);
+  // Odometry soon leaves the view. Its mark then waits at the edge and says how far away it is.
+  const drift = mix(flight.odometry.e), known = drift !== null;
+  marks.odometry.style.display = marks.away.style.display = known ? "" : "none";
+  if (known) {
+    const x = X(drift), y = Y(mix(flight.odometry.n)), px = clamp(x, 14, width - 14), py = clamp(y, 62, height - 48);
+    put(marks.odometry, px, py);
+    marks.away.textContent = px === x && py === y ? "" : `odometry only, ${metres(flight.odometry.error[k])} off`;
+    const left = px < width / 2;
+    marks.away.setAttribute("x", px + (left ? 14 : -14)); marks.away.setAttribute("y", py + 4);
+    marks.away.setAttribute("text-anchor", left ? "start" : "end");
+  }
+  const placed = run.e[k] !== null, x = X(mix(run.e)), y = Y(mix(run.n)), state = stateAt(k);
+  for (const node of [marks.estimate, marks.circle, marks.limit, marks.limitText, marks.own]) node.style.display = placed ? "" : "none";
+  put(marks.estimate, x, y);
+  const ring = (node, radius) => { for (const [name, v] of [["cx", x], ["cy", y], ["r", (radius ?? 0) * scale]]) node.setAttribute(name, v); };
+  ring(marks.circle, run.radius[k]); ring(marks.limit, limit); ring(marks.own, run.filter ? run.filter.radius[k] : 0);
+  marks.circle.setAttribute("stroke", STATES[state].colour === "var(--nominal)" ? COLOUR.estimate : STATES[state].colour);
+  marks.limitText.textContent = whole ? "" : `limit ${limit} m`;
+  marks.limitText.setAttribute("x", x); marks.limitText.setAttribute("y", y + limit * scale + 16);
+  // An error worth seeing gets a line and its size.
+  const far = placed && run.error[k] > 50 && !whole;
+  marks.gap.style.display = marks.gapText.style.display = far ? "" : "none";
+  for (const [name, v] of [["x1", tx], ["y1", ty], ["x2", x], ["y2", y]]) marks.gap.setAttribute(name, v);
+  marks.gapText.textContent = `${metres(run.error[k] ?? 0)} off`
+    + (run.filter && missed(k, run.filter.radius[k]) ? `, filter alone claims ${metres(run.filter.radius[k])}` : "");
+  marks.gapText.setAttribute("x", clamp((tx + x) / 2, 130, width - 130)); marks.gapText.setAttribute("y", (ty + y) / 2 - 12);
+}
+
+// ---------- the present frame in words ----------
+let said = "";
+function drawNow(k) {
+  const state = stateAt(k), { word, icon: sign } = STATES[state];
+  $("banner").dataset.state = $("state").dataset.state = state;
+  $("state").textContent = `${sign} ${word}`;
+  $("meaning").textContent = meaning(k);
+  $("injected").hidden = !run.fault;
+  $("injected").textContent = inFault(k) ? "INJECTED FAULT: ON NOW" : "INJECTED FAULT";
+  $("injected").toggleAttribute("data-on", Boolean(inFault(k)));
+  $("clock").textContent = `${clock(time)} / ${clock(seconds(last()))}, frame ${flight.frame[k]}`;
+  $("nowtitle").textContent = `Now, ${k < flight.gps_frames ? "with GPS still on" : "without GPS"}`;
+  $("seek").value = time;
+  $("seek").setAttribute("aria-valuetext", `${clock(time)}, ${word}`);
+  const item = (name, title, text) => el("div", { className: "item" }, icon(name), el("b", {}, title), el("span", {}, text));
+  const off = (error, rest) => error === null ? "no position" : `${metres(error)} off, ${rest}`;
+  const claim = radius => radius === null ? "promises nothing" : `circle ${metres(radius)}`;
+  $("now").replaceChildren(
+    item("estimate", "Estimate with monitor", off(run.error[k], claim(run.radius[k]))),
+    ...run.filter ? [item("filter", "Filter without monitor", off(run.error[k], claim(run.filter.radius[k])) + (missed(k, run.filter.radius[k]) ? " ✕ wrong, no alarm" : ""))] : [],
+    item("odometry", "Odometry only", k < flight.gps_frames - 1 ? "starts when GPS is lost" : off(flight.odometry.error[k], "no circle")),
+    item("truth", "True position", "from the dataset, for scoring only"));
+  if (word !== said) { said = word; $("live").textContent = word; }  // speak changes, not every frame
+}
+
+// ---------- scores ----------
+function drawScore() {
+  const at = list => list.find(row => row.alert_limit_m === limit), mine = at(run.scores), alone = run.filter && at(run.filter.scores);
+  const pct = v => v.toFixed(1) + "%", row = (name, key) => el("tr", {}, el("th", { scope: "row" }, name), el("td", {}, pct(mine[key])), ...alone ? [el("td", {}, pct(alone[key]))] : []);
+  $("scoretitle").textContent = `After GPS is lost, at ${limit} m` + (run.fault ? " (INJECTED FAULT)" : "");
+  $("score").replaceChildren(
+    el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Share of frames"), el("th", { scope: "col" }, "Monitor"), ...alone ? [el("th", { scope: "col" }, "Filter alone")] : [])),
+    el("tbody", {}, row("Wrong, no alarm (HMI)", "hmi_pct"), row("Usable, no alarm (availability)", "availability_pct")));
+  $("verdict").textContent = mine.availability_pct === 0
+    ? `At ${limit} m the alarm is on all the time. It misses nothing and offers nothing: with this monitor, ${limit} m is not usable on this flight.`
+    : mine.blocks_with_hmi ? `Wrong without an alarm in ${mine.blocks_with_hmi} of ${mine.blocks} stretches of 5 km.`
+    : `None of ${mine.blocks} stretches of 5 km had a wrong position without an alarm. So few stretches cannot show that it is rare: up to ${Math.round(mine.clean_block_bound_pct)}% of stretches could still fail.`;
+}
+
+// ---------- time bar and chart ----------
+const PLOT = { right: 10, top: 20, bottom: 24, most: 400 };  // most: metres at the top of the chart
+let cursor, hover;
+const plotLeft = () => $("scrub").offsetLeft - $("chartbox").offsetLeft;
+const xOf = s => plotLeft() + s / seconds(last()) * (chartWidth() - plotLeft() - PLOT.right);
+const chartWidth = () => $("chart").clientWidth;
+const ends = k => seconds(Math.min(k + 1, last()));
+function drawStrip() {
+  const total = seconds(last()), strip = $("strip");
+  strip.setAttribute("viewBox", `0 0 ${total} 14`); strip.replaceChildren();
+  for (const [a, b, state] of stretches(stateAt)) {
+    // Alarms fill the height and the rest is thin, so they also differ without colour.
+    const tall = "LRX".includes(state);
+    strip.append(svg("rect", { x: seconds(a), y: tall ? 0 : 5, width: Math.max(ends(b) - seconds(a), total / 400), height: tall ? 14 : 4, fill: STATES[state].colour }));
+  }
+}
+function drawChart() {
+  const chart = $("chart"), width = chartWidth(), height = chart.clientHeight;
+  if (!width) return;
+  const left = plotLeft(), right = width - PLOT.right, base = height - PLOT.bottom;
+  const Y = v => base - Math.min(v, PLOT.most) / PLOT.most * (base - PLOT.top);
+  chart.replaceChildren(hatch("hatch"));
+  const band = (a, b, fill, text, opacity) => chart.append(
+    svg("rect", { x: xOf(seconds(a)), y: PLOT.top, width: Math.max(4, xOf(ends(b)) - xOf(seconds(a))), height: base - PLOT.top, fill, "fill-opacity": opacity }),
+    svg("text", { x: xOf(seconds(a)), y: PLOT.top - 7, "font-weight": 600 }, text));
+  band(0, flight.gps_frames - 1, "var(--grid)", "GPS on", .6);
+  if (run.fault) band(run.fault.first, run.fault.last, "url(#hatch)", "INJECTED", .7);
+  for (const v of new Set([0, 100, 200, 300, 400, limit])) chart.append(
+    svg("line", { x1: left, x2: right, y1: Y(v), y2: Y(v), stroke: v ? "var(--grid)" : "var(--axis)" }),
+    svg("text", { x: left - 6, y: Y(v) + 4, "text-anchor": "end", ...v === limit ? { "font-weight": 700 } : { class: "soft" } }, v + (v === PLOT.most ? "+" : "")));
+  const path = (list, colour, width = 2) => svg("path", { class: "track", stroke: colour, style: `stroke-width:${width}`,
+    d: list.map((v, k) => v === null ? "" : (k && list[k - 1] !== null ? "L" : "M") + xOf(seconds(k)) + " " + Y(v)).join("") });
+  chart.append(svg("line", { x1: left, x2: right, y1: Y(limit), y2: Y(limit), ...LIMIT_LINE }));
+  if (run.filter) chart.append(path(run.filter.radius, COLOUR.filter));
+  chart.append(path(run.error, "var(--ink)", 1.5), path(run.radius, COLOUR.estimate));
+  const minutes = seconds(last()) / 60, step = [5, 10, 20, 30, 60].find(s => minutes / s <= width / 90) || 120;
+  for (let v = 0; v <= minutes; v += step) chart.append(svg("text", { x: xOf(v * 60), y: height - 6, "text-anchor": "middle", class: "soft" }, v ? `${v} min` : "0"));
+  chart.append(hover = svg("line", { y1: PLOT.top, y2: base, stroke: "var(--axis)", visibility: "hidden" }), cursor = svg("line", { y1: PLOT.top - 4, y2: base, stroke: "var(--ink)", "stroke-width": 2 }));
+}
+function pointed(event) {
+  const s = (event.clientX - $("chart").getBoundingClientRect().left - plotLeft()) / (chartWidth() - plotLeft() - PLOT.right) * seconds(last());
+  return frameAt(clamp(s, 0, seconds(last())));
+}
+$("chart").addEventListener("pointerdown", e => { $("chart").setPointerCapture(e.pointerId); pause(); go(pointed(e)); });
+$("chart").addEventListener("pointermove", e => {
+  const k = pointed(e), x = xOf(seconds(k)), tip = $("tip");
+  if (e.buttons) go(k);
+  hover.setAttribute("visibility", "visible"); hover.setAttribute("x1", x); hover.setAttribute("x2", x);
+  const say = (text, value) => el("div", {}, el("b", {}, value === null ? "none" : metres(value)), " " + text);
+  tip.replaceChildren(say("circle radius", run.radius[k]), say("actual error", run.error[k]), ...run.filter ? [say("claimed by the filter alone", run.filter.radius[k])] : [],
+    el("div", { className: "muted" }, `${STATES[stateAt(k)].word} at ${limit} m`), el("div", { className: "muted" }, `${clock(seconds(k))}, frame ${flight.frame[k]}`));
+  tip.hidden = false;
+  tip.style.left = clamp(x > chartWidth() / 2 ? x - tip.offsetWidth - 12 : x + 12, 0, chartWidth() - tip.offsetWidth) + "px";
+});
+$("chart").addEventListener("pointerleave", () => { $("tip").hidden = true; hover?.setAttribute("visibility", "hidden"); });
+
+// ---------- legends, texts and table ----------
+function drawLegends() {
+  const key = (picture, text) => el("span", {}, picture, text);
+  const limitKey = key(line(LIMIT_LINE), `Alert limit, ${limit} m`);
+  $("maplegend").replaceChildren(key(icon("estimate"), "Estimate and its circle"), key(icon("truth"), "True position"), key(icon("odometry"), "Odometry only"),
+    ...run.filter ? [key(icon("filter"), "Filter's own circle")] : [], limitKey);
+  $("chartlegend").replaceChildren(key(line({ stroke: COLOUR.estimate }), "Circle radius"), key(line({ stroke: "var(--ink)" }), "Actual error"),
+    ...run.filter ? [key(line({ stroke: COLOUR.filter }), "Filter's own radius")] : [], limitKey.cloneNode(true));
+  $("striplegend").replaceChildren(...Object.values(STATES).map(({ word, icon: sign, colour, note }) => {
+    const tall = /alarm/i.test(word + note);
+    return key(svg("svg", { width: 14, height: 14, "aria-hidden": "true" }, svg("rect", { y: tall ? 0 : 5, width: 14, height: tall ? 14 : 4, fill: colour })), `${sign} ${word}${note && ": " + note}`);
+  }));
+}
+function drawTexts() {
+  const fault = flight.runs.find(r => r.fault)?.fault;
+  $("runtext").textContent = "The clean flight is a run of the whole system on the recorded pictures, in order, with nothing put in."
+    + (fault ? ` In the other run a fault was INJECTED on purpose: in ${fault.last - fault.first + 1} frames in a row, every map match (${fault.matches} of them) was moved ${fault.moved_m} m the same way, as repetitive fields could do. The filter and the monitor then ran on the recorded matches. The place of the fault was picked by a random number, not for how it turned out.` : "");
+  $("limittext").textContent = `The monitor ran with a limit of ${flight.monitor_limit_m} m. For a smaller limit this page compares the same circles with it. A monitor told the smaller limit would alarm at least as often, because it also waits for proof after each of its alarms, so what is not usable here would not be usable there either. The states COASTING and RECOVERING are the monitor's own words. At another limit every alarm is shown as LOST.`;
+  $("sourcetext").textContent = `${flight.source} Pictures are left out because they may not be shared, so the grid is plain. Everything was computed on a PC after the flight. This system has not flown a drone. ${flight.note}`;
+}
+function drawTable() {
+  if (!$("details").open) return;
+  const cell = v => el("td", {}, v === null ? "none" : v.toFixed(0)), heads = ["Time", "Frame", "Error, m", "Circle, m", `State at ${limit} m`, "Odometry error, m"];
+  if (run.filter) heads.push("Filter alone claims, m");
+  $("values").replaceChildren(el("thead", {}, el("tr", {}, ...heads.map(text => el("th", { scope: "col" }, text)))),
+    el("tbody", {}, ...flight.frame.map((frame, k) => el("tr", {}, el("th", { scope: "row" }, clock(seconds(k))), el("td", {}, String(frame)), cell(run.error[k]), cell(run.radius[k]),
+      el("td", {}, STATES[stateAt(k)].word), cell(flight.odometry.error[k]), ...run.filter ? [cell(run.filter.radius[k])] : []))));
+}
+$("details").addEventListener("toggle", drawTable);
+
+// ---------- moving through time ----------
+function draw() {
+  if (!flight) return;
+  const k = frameAt(time), gap = seconds(Math.min(k + 1, last())) - seconds(k);
+  drawMap(k, gap && !calm.matches ? (time - seconds(k)) / gap : 0);
+  drawNow(k);
+  if (cursor) for (const name of ["x1", "x2"]) cursor.setAttribute(name, xOf(time));
+}
+function go(k) { time = seconds(clamp(k, 0, last())); draw(); }
+function pause() { playing = false; $("play").textContent = "▶ Play"; }
+function play() {
+  if (time >= seconds(last())) time = 0;
+  playing = true; $("play").textContent = "❚❚ Pause";
+  let before = null;
+  requestAnimationFrame(function tick(now) {
+    if (!playing) return;
+    time = Math.min(seconds(last()), time + (now - (before ?? now)) / 1000 * Number($("speed").value));
+    before = now;
+    draw();
+    if (time >= seconds(last())) pause(); else requestAnimationFrame(tick);
+  });
+}
+function nextAlarm() {
+  const starts = stretches(isAlarm).filter(s => s[2]).map(s => s[0]);
+  pause();
+  if (starts.length) go(starts.find(k => k > frameAt(time)) ?? starts[0]);
+}
+function toFault() { if (run.fault) { pause(); go(run.fault.first - 5); } }
+function toggleView() { whole = !whole; $("view").setAttribute("aria-pressed", whole); $("view").textContent = whole ? "Follow the drone" : "Whole flight"; draw(); }
+$("play").addEventListener("click", () => playing ? pause() : play());
+$("alarm").addEventListener("click", nextAlarm);
+$("fault").addEventListener("click", toFault);
+$("view").addEventListener("click", toggleView);
+$("seek").addEventListener("input", e => { pause(); time = Number(e.target.value); draw(); });
+addEventListener("keydown", e => {
+  if (!flight || e.ctrlKey || e.metaKey || e.altKey) return;
+  const on = e.target, own = on.matches("select, .choice input, .scroll");  // these use the keys themselves
+  const step = e.shiftKey ? 10 : 1, k = frameAt(time), key = e.key.toLowerCase();
+  const move = { arrowleft: k - step, arrowdown: on === $("seek") ? k - step : undefined, arrowright: k + step, arrowup: on === $("seek") ? k + step : undefined, home: 0, end: last() }[key];
+  if (own && !"nfw".includes(key)) return;
+  if (key === " " && !on.matches("button, summary")) playing ? pause() : play();
+  else if (move !== undefined) { pause(); go(move); }
+  else if (key === "n") nextAlarm();
+  else if (key === "f") toFault();
+  else if (key === "w") toggleView();
+  else return;
+  e.preventDefault();
+});
+
+// ---------- choosing what to show ----------
+function redraw() { drawStrip(); drawScore(); drawLegends(); drawChart(); drawTable(); draw(); }
+function choose(id, options, chosen, pick) {
+  const box = $(id);
+  box.querySelectorAll("label").forEach(node => node.remove());
+  for (const [value, text] of options) {
+    const input = el("input", { type: "radio", name: id, checked: value === chosen });
+    input.addEventListener("change", () => pick(value));
+    box.append(el("label", {}, input, text));
+  }
+}
+function showRun(next) {
+  run = next;
+  $("fault").hidden = !run.fault;
+  buildMap(); planView();
+  if (run.fault) go(run.fault.first - 5);  // the fault is what this run is for
+  redraw();
+}
+function showFlight(next) {
+  pause();
+  flight = next; run = flight.runs[0]; limit = flight.monitor_limit_m;
+  $("seek").max = seconds(last());
+  choose("runs", flight.runs.map(r => [r, r.name]), run, showRun);
+  choose("limits", run.scores.map(row => [row.alert_limit_m, `${row.alert_limit_m} m`]), limit, value => { limit = value; redraw(); });
+  drawTexts();
+  time = seconds(flight.gps_frames);  // where it gets interesting
+  showRun(run);
+}
+if (flights.length) {
+  $("empty").hidden = true;
+  for (const id of ["controls", "banner", "top", "timeline", "about", "details"]) $(id).hidden = false;
+  $("flights").hidden = flights.length < 2;
+  choose("flights", flights.map(f => [f, f.flight]), flights[0], showFlight);
+  showFlight(flights[0]);
+  new ResizeObserver(() => { drawChart(); draw(); }).observe($("timeline"));
+}
+</script>
+</body>
+</html>

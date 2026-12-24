@@ -874,21 +874,23 @@ Code: [`stress.py`](../python/smartdrone/eval/stress.py),
 [`run_stress.py`](../scripts/run_stress.py), [`degrade.py`](../python/smartdrone/vision/degrade.py),
 [`match_degraded.py`](../scripts/match_degraded.py)
 
-Flight 03 has no false fixes worth the name, so they are put in. One thing is broken at a time in
-the recorded flight, at three strengths, and the question is whether the system says so before it
-matters. **These are injected faults, not things that happened.**
+Flight 03 has no false fixes worth the name, and x01 has one, so more are put in. One thing is broken
+at a time in the recorded flight, at several strengths, and the question is whether the system says so
+before it matters. **These are injected faults, not things that happened.**
 
 | Fault | Strengths | Should happen |
 |---|---|---|
-| Wrong fixes that agree, 300 m off | 5, 10, 20 frames | PL grows, then an alarm |
+| Wrong fixes that agree, 300 m off | 5, 10, 20, 40 frames | PL grows, then an alarm |
 | Part of the flight skipped | 500, 1,000, 3,000 m | Alarm, then recovery |
 | No fixes | 2, 5, 15 km | `COASTING`, then `LOST` |
 | Odometry missing | 3, 10, 30 frames | PL grows quickly |
+| Camera blind: no fixes and no odometry | 500, 2,000, 5,000 m | PL grows quickly |
 | Heading error, constant | 2, 5, 10° | PL stays honest |
 | Heading error, growing | 5, 10, 20° | PL stays honest |
 | Height error, constant | 2, 5, 10% | PL stays honest |
 | Height error, growing | 5, 10, 20% | PL stays honest |
-| Shifted map | 50, 150, 300 m | **Expected miss**, reported as one |
+| Shifted map, after GPS is lost | 50, 150, 300 m | **Expected miss**, reported as one |
+| Shifted map, from take-off | 50, 150, 300 m | **Expected miss**, but an alarm at turns |
 | Wrong map | 2, 10, 50% of frames matched falsely | `LOST`, and no false recovery |
 
 **The hard version of each fault.** The wrong fixes keep the inliers of the right ones, so nothing
@@ -900,12 +902,115 @@ fault is not hidden by a long quiet flight. The same stretch without the fault i
 A method that is hardly ever available anyway is marked "alarms anyway", because a clean row from it
 proves nothing.
 
+**Result** at an alert limit of 100 m, hazardous / available in percent (`results/phase4_stress_03.csv`
+and `phase4_stress_x01.csv`). "Filter" is the particle filter's own radius. Ten placements per fault and
+flight:
+
+| Fault | 03: filter | 03: with monitor | x01: filter | x01: with monitor |
+|---|---|---|---|---|
+| Nothing broken | 0 / 100 | 0 / 81 | 0 / 73 | 0 / 18 |
+| 5 wrong fixes that agree | 8.5 / 99 | 0 / 66 | 4.9 / 74 | 0 / 18 |
+| 10 wrong fixes that agree | 16.1 / 99 | 0 / 51 | 8.1 / 75 | 0 / 10 |
+| 20 wrong fixes that agree | 27.6 / 99 | 0 / 33 | 16.0 / 75 | 0 / 10 |
+| 40 wrong fixes that agree | 42.9 / 99 | 0 / 13 | 26.2 / 73 | 0 / 7 |
+| 3,000 m of flight skipped | 0 / 97 | 0 / 60 | 0 / 75 | 0 / 19 |
+| 5,000 m without fixes | 0 / 63 | 0 / 45 | 0 / 43 | 0 / 9 |
+| 5,000 m with the camera blind | 0 / 50 | 0 / 32 | 0 / 38 | 0 / 9 |
+| Compass 10° off | 0 / 100 | 0 / 60 | 2.2 / 66 | 0 / 13 |
+| Map shifted by 150 m after GPS is lost | **99.8** / 100 | **81.0** / 81 | **73.1** / 73 | **18.2** / 18 |
+| Map shifted by 150 m from take-off | **56.2** / 99 | **26.6** / 42 | **41.0** / 73 | **7.6** / 16 |
+
+**Wrong fixes that agree are what the monitor is for,** and there the filter fails: it believes them and
+says so with confidence, for up to 311 seconds. The monitor missed none, at any length, on either flight.
+None in ten placements still allows misses in up to 26% of them.
+
+**A shifted map gets through, as expected.** Every fix is then wrong by the same amount and they all
+agree. The monitor is only hazardous less often because it is available less often.
+
+**The other faults never fooled the filter much.** It widens its own radius when fixes or motion go
+missing, and was hazardous in 2.2% of frames at worst. For those the monitor costs availability and
+gains little.
+
+### Taking out one part at a time
+
+Code: [`ablate.py`](../scripts/ablate.py). Results: `results/phase3_ablation_monitor.csv` and
+`phase3_ablation_navigation.csv`.
+
+This answers "how do you know that part is needed?". One part is removed, everything else runs again on
+the same flight, faults and random numbers, and the two are compared frame by frame. HMI / availability in
+percent; the last two columns have 20 wrong fixes that agree, in 16 places:
+
+| Taken out | 03, 100 m | x01, 100 m | 03, wrong fixes, 200 m | x01, wrong fixes, 200 m |
+|---|---|---|---|---|
+| **Nothing removed** | 0 / 81 | 0 / 18 | 0 / 43 | 0 / 17 |
+| Comparison with older positions (solution separation) | 0 / 99 | 0 / 66 | 27.4 / 99 | 13.7 / 76 |
+| Witness: an older position kept once something contradicts | 0 / 81 | 0 / 18 | 7.1 / 58 | 1.0 / 24 |
+| Heading error measured by each map match | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Separate causes of odometry error (a flat 5% instead) | 0 / 4 | 0 / 0 | 1.8 / 26 | 0.2 / 4 |
+| Adding the causes by their squares (a plain sum instead) | 0 / 0 | 0 / 0 | 0 / 36 | 0 / 16 |
+| Look-back over 500 m | 0 / 81 | 0 / 18 | 0 / 41 | 0 / 17 |
+| Look-back over 1,000 m | 0 / 86 | 0 / 36 | 0 / 47 | 0.5 / 23 |
+| Second fix before leaving `LOST` | 0 / 83 | 0 / 23 | 0 / 48 | 0 / 20 |
+| Scale error measured by each map match | 0 / 81 | 0 / 15 | 0.6 / 39 | 0 / 17 |
+| Check further back for a contradiction | 0 / 81 | 0 / 18 | 0 / 43 | 0 / 18 |
+| Smallest level allowed (the floor) | 0 / 81 | 0 / 19 | 0 / 43 | 0 / 17 |
+
+**What this says about the monitor:**
+
+- *Solution separation* does the catching, and the *witness* stops an alarm from clearing itself. Take out
+  either and wrong fixes get through on flight 03.
+- *Heading from the map matches* and the *error model* do not catch anything. They keep the level small
+  enough to be useful.
+- The *1,000 m look-back* costs x01 half its availability at 100 m, and its benefit is one uncertain 0.5%.
+  This is the first thing to look at again on flights that were not used for the design.
+- The *500 m look-back*, the *check further back* and the *floor* showed little or no effect.
+
+Position error, median / 90th percentile in metres:
+
+| Taken out | 03 | x01 | 03, 3 km skipped |
+|---|---|---|---|
+| **Nothing removed** | 6.3 / 14.5 | 18.9 / 47.8 | 6.9 / 15.4 |
+| Camera mounting calibration | 17.3 / 25.2 | 23.6 / 47.1 | 18.3 / 27.7 |
+| Tilt correction in odometry | 7.3 / 17.0 | 21.1 / 78.1 | 7.8 / 18.6 |
+| Heading from each map match | 6.4 / 14.7 | 20.9 / 81.8 | 7.1 / 15.9 |
+| Scale correction in the filter | 6.3 / 14.2 | 18.7 / 53.2 | 7.0 / 15.0 |
+| Recovery particles near a fix | 6.3 / 14.6 | 26.2 / 825 | 13.0 / 3,003 |
+| The fixed 5% chance that a fix is false | 6.4 / 14.6 | 18.9 / 42.3 | 7.0 / 14.6 |
+| Particle filter (Kalman filter instead) | 6.3 / 14.0 | 18.6 / 41.1 | 6.7 / 14.2 |
+
+**What this says about the filter:** the mounting calibration matters most, and recovery particles are
+what lets it restart after a gap. Those same particles also let it follow a run of wrong fixes, which is
+one more reason to have a monitor. The Kalman filter does as well as the particle filter, and the fixed
+false-fix share hardly matters on these flights.
+
 **What it cannot show.** Each fault is placed several times in *one* flight, so the repeats are not
 independent. `--synthetic` runs the same tests on invented flights, which checks the code and says
 nothing about the real system.
 
-**Bad images** are tested separately. `match_degraded.py` adds blur, darkness or haze to the camera
-frames and locates them again. The aim is fewer fixes, not more false ones.
+### Bad images
+
+`match_degraded.py` adds blur, darkness or haze to every eighth camera frame of flight 03 and locates it
+again on the whole map. The aim is fewer fixes, not more false ones, because a missing fix is only a gap.
+96 frames per condition (`results/phase4_degraded_03.csv`):
+
+| Images | Right place among the ten offered | Frames with a fix | False fixes | Over 100 m off |
+|---|---|---|---|---|
+| As recorded | 90% | 89% | 2 | 0 |
+| Blur, 0.1 / 0.2 / 0.4% of the image width | 90 / 91 / 88% | 88 / 90 / 52% | 2 / 2 / 1 | 0 |
+| Light down to 0.6 / 0.2 / 0.1% | 77 / 17 / 0% | 81 / 20 / 3% | 2 / 1 / 1 | 0 / 0 / 1 |
+| Haze that lets 78 / 55 / 33% through | 89 / 91 / 88% | 84 / 71 / 20% | 2 / 2 / 0 | 0 |
+
+**Bad images mostly cost fixes, as they should.** The search copes well with blur and haze and badly with
+darkness. In blur and haze it is the matching that gives up. Nearly all the false fixes are the same two
+frames that are just over 30 m off in the recorded images too.
+
+**One was a real blunder:** at 0.1% of the light a frame was placed 2,125 m away. It passed with 17 inliers,
+where 15 are enough. Of the three fixes left at that light level it is one, so when hardly any fixes come
+through, the ones that do deserve less trust. The limit of 15 was not raised, because one case is no basis
+for a new one.
+
+This tests the fixes only. The odometry was not measured on the bad images, so it says nothing about the
+whole system in the dark.
 
 **Not built:** matching against an outdated map.
 

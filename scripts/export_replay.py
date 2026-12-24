@@ -40,7 +40,8 @@ ABOUT = {
     "03": (
         "Flight 03 of the UAV-VisLoc dataset (github.com/IntelliSensing/UAV-VisLoc).",
         "Flight 03 is a development flight: the system was built and adjusted while looking at it, "
-        "so this is not a test result.",
+        "so this is not a test result. On the test flights the monitor did no better than simpler "
+        "ways of claiming a radius (docs/test_protocol.md, docs/writeup.md).",
     ),
     "x01": (
         "Flight 01 of the extended UAV-VisLoc set (Zenodo 24442075, CC BY 4.0), with positions "

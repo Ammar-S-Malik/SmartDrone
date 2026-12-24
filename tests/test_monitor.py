@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 from smartdrone.integrity.monitor import Monitor, MonitorSettings, State, run_monitor
 
@@ -51,7 +53,7 @@ def test_a_turn_widens_the_level_until_new_fixes_arrive():
 
 def test_a_step_that_is_not_a_number_counts_as_a_failed_one():
     # nan never wins max(), so it would silently end the comparison with older positions.
-    def fly(broken_step, ok):
+    def fly(broken_step, ok, variance=None):
         monitor = Monitor(MonitorSettings(alert_limit_m=200.0, growth="flat"))
         levels = []
         for number in range(60):
@@ -59,9 +61,25 @@ def test_a_step_that_is_not_a_number_counts_as_a_failed_one():
             step = broken_step if broken else (100.0, 0.0)
             wrong = 300.0 if number >= 40 else 0.0  # then the fixes jump to a wrong place
             position = (100.0 * number, wrong)
-            levels.append(monitor.step(position, 10.0, step, ok or not broken, True).level_m)
+            spread = variance if broken else None
+            seen = position, 10.0, step, ok or not broken, True
+            levels.append(monitor.step(*seen, variance=spread).level_m)
         return levels
 
     levels = fly((np.nan, np.nan), True)
     assert levels == fly((0.0, 0.0), False)
+    assert levels == fly((100.0, 0.0), True, variance=(4.0, np.nan))
     assert levels[40] > 300
+
+
+def test_a_false_run_longer_than_the_look_back_is_not_trusted():
+    # After 1000 m both ends of every window lie inside the run. Only the witness is older.
+    positions, radii, motions, ok, fixed = _flight()
+    positions[60:100] += [0, 300]
+    settings = MonitorSettings(growth_share=0.02, alert_limit_m=200.0)
+    levels, states, reasons = run_monitor(positions, radii, motions, ok, fixed, settings)
+    assert (levels[60:100] > 300).all() and "witness" in reasons[75:100]
+    assert states[102] is State.NOMINAL  # three fixes after it ended, not another 1000 m
+    forgetful = replace(settings, witness=False)
+    levels, _, _ = run_monitor(positions, radii, motions, ok, fixed, forgetful)
+    assert (levels[75:100] < 100).all()

@@ -284,9 +284,9 @@ class StressTest:
 
 
 TESTS = (
-    # 40 frames are over 3 km. The monitor looks back 2 km, so by then both ends of every
-    # comparison lie among the wrong fixes.
-    StressTest("wrong fixes", wrong_fixes, "frames", (5, 10, 20, 40), "PL grows, alarm", 40),
+    # 40 frames are over 3 km. The monitor looks back 2 km at most, so by then both ends of
+    # every comparison lie among the wrong fixes, and only the witness keeps the alarm on.
+    StressTest("wrong fixes", wrong_fixes, "frames", (5, 10, 20, 40), "PL grows, alarm"),
     StressTest("jump", jump, "m", (500, 1000, 3000), "alarm, then relocate"),
     StressTest("fix blackout", fix_blackout, "m", (2000, 5000, 15000), "COASTING, then LOST"),
     StressTest("odometry dropout", odometry_dropout, "frames", (3, 10, 30), "PL grows quickly"),

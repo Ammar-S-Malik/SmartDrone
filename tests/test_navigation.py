@@ -46,15 +46,16 @@ def test_gps_on_the_first_leg_only_measures_the_camera_mounting():
 
 
 def test_a_lost_aircraft_searches_the_whole_map_and_comes_back():
-    def one_blind_frame(front):
-        front.blind, front.found_at[20] = {20}, np.nan
+    def blind_for_a_while(front):  # no motion and no match, as over open water
+        front.blind, front.found_at[20:27] = set(range(20, 27)), np.nan
 
-    path, _, _ = _fly(50, one_blind_frame)
-    assert path.state[19] == State.NOMINAL and path.state[20] == State.LOST
+    path, _, _ = _fly(50, blind_for_a_while)
+    # At a known steady speed the doubt grows frame by frame, not all at once.
+    assert path.state[20] == State.NOMINAL and path.state[26] == State.LOST
     lost = path.index[path.state == State.LOST]
     after = path.loc[lost + 1]  # the state decides where the next frame is searched for
     assert (after.wide > 0).all() and (after.near == 0).all()
-    assert path.fix_from[21] == "wide" and path.state.iloc[-1] == State.NOMINAL
+    assert path.fix_from[27] == "wide" and path.state.iloc[-1] == State.NOMINAL
 
 
 @pytest.mark.parametrize("off_m", [250.0, 600.0])
@@ -77,7 +78,8 @@ def test_the_level_never_shrinks_without_fixes():
     path, _, _ = _fly(36, _blackout)
     assert path.fix_from[20:35].eq("").all() and path.fix_from[35] != ""
     assert (np.diff(path.pl_m[19:35]) >= 0).all()
-    assert path.pl_m[27] > path.pl_m[26] + 100  # the frame whose odometry failed too
+    # The frame whose odometry failed too costs far more than the ones before it.
+    assert path.pl_m[27] - path.pl_m[26] > 5 * (path.pl_m[26] - path.pl_m[25])
 
 
 def test_the_same_flight_gives_the_same_path():

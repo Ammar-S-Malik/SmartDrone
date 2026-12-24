@@ -43,7 +43,8 @@ def test_python_still_gives_the_golden_answer(kind, case):
 def test_the_cases_use_the_default_settings():
     # The settings are written in the cases, so without this a new default would go unnoticed.
     for case in GOLDEN["5_monitor"]["monitor"]:
-        chosen = {name: case["input"]["settings"][name] for name in ("alert_limit_m", "windows_m")}
+        varied = ("alert_limit_m", "windows_m", "witness", "witness_m")
+        chosen = {name: case["input"]["settings"][name] for name in varied}
         if not case.get("refused"):
             assert chosen.pop("windows_m") == list(MonitorSettings().windows_m)
         default = listed(replace(MonitorSettings(), **chosen), MONITOR_SETTINGS)

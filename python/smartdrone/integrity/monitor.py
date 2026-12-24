@@ -16,6 +16,12 @@ The level is the largest of these bounds, because each covers a failure the othe
                 cannot tell which holds, so the larger one counts. This is what catches a run
                 of agreeing false fixes: the filter believes them, but odometry never saw the
                 jump. GPS receivers use the same idea, called solution separation.
+    witness     Separation forgets. Once a false run is longer than the look-back, both ends of
+                the comparison lie inside it and agree. So as soon as the position and an older
+                one contradict each other, the older one is kept as a witness. The alarm stays
+                on until the position agrees with it again, or until odometry has carried it so
+                far that it proves nothing. This is what allows a short look-back, and with it
+                a low level: the price of a long one is paid only after a contradiction.
     floor       Errors that neighbouring fixes share, so that no amount of agreement reveals
                 them: map position, tilt, building height. The filter takes fix errors as
                 independent, so averaging many of them makes its radius too small.
@@ -24,7 +30,8 @@ Odometry error since the older position can be a flat share of the distance (gro
 or be built from terms with a reason each. Causes that differ need different terms:
 
     noise    New at every step, so errors partly cancel and add up as the square root of the
-             number of steps.
+             number of steps. Steps that odometry could not measure, over open water say, are
+             guessed from the last known speed and count here too, with a much larger variance.
     heading  A compass bias bends every step the same way, so it grows in proportion to
              distance. It changes with flying direction and so jumps at every turn. Fixes
              measure it: the matcher reports how far it still had to rotate a frame that was
@@ -41,14 +48,17 @@ There are two ways to put the terms together:
 
     terms       Add them all. Safe whatever links them, but it assumes that every cause is at
                 its worst at once, and in the worst direction.
-    terms_root  Independent errors add up as the root of their summed squares. Noise comes from
-                matching frame to frame, heading and scale from matching to the map, so noise
-                is independent of the other two. Those two are not independent of each other:
-                one false fix spoils both. So they are added first, and the root is taken of
-                that sum and noise. The legs' heading terms are added too, since they share a
-                compass. terms_root was chosen for this argument, but only after the scores on
-                flight 03 and on invented flights had been seen. That makes it development
-                work: it has to be confirmed on a flight nobody has looked at.
+    terms_root  Use what is known about how they combine. A heading error moves the carried
+                position sideways and a scale error along the track. On one leg the two are at
+                right angles, so together they are the root of their summed squares, even if
+                one false fix spoils both. The legs are added, since they share a compass.
+                Noise comes from matching frame to frame, heading and scale from matching to
+                the map, and the radius then from older fixes. Those three are independent, and
+                independent errors also add up as the root of their squares.
+
+terms_root was chosen for these arguments, but only after scores on flights 03 and x01 and on
+invented flights had been seen. That makes it development work: it has to be confirmed on a flight
+nobody has looked at.
 
 The price of the heading and scale terms is independence. They come from the very fixes under
 suspicion, where plain odometry knows nothing of them. False fixes that agree on a wrong
@@ -76,9 +86,9 @@ What it cannot see:
 * A shifted map. Every fix is then wrong by the same amount, they all agree with each other,
   and odometry measures motion, not position, so it agrees too. Nothing here can notice. Only
   a second, independent map or sensor could.
-* A false run longer than the longest window. Both ends of every window are then wrong in the
-  same way. Longer windows catch longer runs, but odometry error grows with distance, so they
-  also raise the level at all times. That trade is the main cost of this method.
+* A false run that begins without a contradiction: before the first position is confirmed, or
+  while odometry is blind, as over open water. Then there is no witness.
+* A false run too close to the truth to contradict the witness, or one that outlasts it.
 * A position dragged off so slowly that it looks like ordinary odometry error.
 """
 
@@ -106,13 +116,19 @@ class MonitorSettings:
     alert_limit_m: float = 100.0  # the largest error the mission tolerates
     # Look-back distances. By distance and not by frame count, because odometry error grows
     # with distance, and a hovering aircraft gains no new evidence from more frames.
-    windows_m: tuple[float, ...] = (500.0, 1000.0, 2000.0)
+    windows_m: tuple[float, ...] = (500.0, 1000.0)
+    # A contradiction with a position this far back also calls a witness. It does not raise the
+    # level otherwise. This is for a position dragged off too slowly for the short windows.
+    check_m: float = 2000.0
+    witness: bool = True
+    witness_m: float = 6000.0  # one leg: carried further than this, a witness proves little
     # How odometry error grows. Both kinds of terms need the recorded heading at every step.
     growth: Growth = "flat"
     # flat: error per metre flown, tan(heading error) plus scale error. 5% is what a compass
     # 3 degrees off causes. Too small a value makes the level dishonest.
     growth_share: float = 0.05
-    missing_step_m: float = 300.0  # possible error of a step where odometry failed
+    # Possible error of a step where odometry failed, for a caller that has no guess of its own.
+    missing_step_m: float = 300.0
     # What fixes share after the camera's mounting is calibrated on the first leg. A recorded
     # tilt that is 1 degree wrong moves a fix by 8 m at 466 m. A map shifted by 5 m counts
     # twice: the calibration mistakes it for a crooked camera, and on a leg flown the other way
@@ -127,7 +143,9 @@ class MonitorSettings:
     turn_deg: float = 30.0  # a heading this far from the leg's first one starts a new leg
     leg_fixes: int = 5  # the fewest whose median survives two false ones
     leg_memory: int = 15  # the median looks back this many fixes, about 1.5 km
-    wide_deg: float = 10.0  # doubt before that: twice a 5 degree uncalibrated compass error
+    # Doubt before that. Flight x01's compass is 11 to 14 degrees off whenever it flies north,
+    # so the 10 degrees that were enough for flight 03 are not enough.
+    wide_deg: float = 15.0
     wander_deg: float = 1.0  # how far the bias may stray from the median within a leg
     rotation_sigma_deg: float = 1.0  # least spread of one measurement, however well they agree
     scale_share: float = 0.02  # doubt before leg_fixes: 9 m of height at 466 m, from weather
@@ -174,10 +192,19 @@ class _Anchor:
     radius: float
     moved: np.ndarray  # sum of odometry steps so far
     flown: float  # distance so far
-    failures: int  # odometry failures so far
-    variance: float  # sum of the steps' noise variances so far, per axis
+    failures: int  # odometry failures so far for which the caller had no guess
+    variance: float  # sum of the steps' variances so far, per axis, guessed steps included
+    guessed: float  # the part of it that comes from guessed steps
     leg: int
     trusted: bool = True
+
+
+def _spread(values: Sequence[float]) -> float:
+    """Standard deviation, ignoring a few wild values.
+
+    1.48 times the median distance from the median is the standard deviation of a Gaussian.
+    """
+    return 1.48 * float(np.median(np.abs(np.array(values) - np.median(values))))
 
 
 def _steady(
@@ -187,9 +214,7 @@ def _steady(
     if len(values) < settings.leg_fixes:
         return None
     middle = float(np.median(values))
-    # 1.48 times the median distance from the median is the standard deviation of a Gaussian.
-    # Like the median itself it ignores a few wild values.
-    spread = max(1.48 * float(np.median(np.abs(np.array(values) - middle))), least_spread)
+    spread = max(_spread(values), least_spread)
     # The median of n values has a standard deviation of 1.25 / sqrt(n) times theirs.
     return middle, 2 * 1.25 * spread / float(np.sqrt(len(values)))
 
@@ -203,13 +228,24 @@ class _Leg:
         self.start = start  # sum of odometry steps before this leg
         self.rotations: deque[float] = deque(maxlen=settings.leg_memory)
 
+    def spread_deg(self) -> float:
+        """Standard deviation of one rotation around the bias."""
+        s = self._s
+        if len(self.rotations) < s.leg_fixes:
+            return s.rotation_sigma_deg
+        return max(_spread(self.rotations), s.rotation_sigma_deg)
+
     def bias(self) -> tuple[float, float]:
         """(heading bias, doubt about it) in radians, positive clockwise."""
         s = self._s
         found = _steady(self.rotations, s.rotation_sigma_deg, s)
-        if found and abs(found[0]) <= s.wide_deg:
-            return np.radians(found[0]), np.radians(min(s.wander_deg + found[1], s.wide_deg))
-        return 0.0, np.radians(s.wide_deg)
+        if found is None:
+            return 0.0, np.radians(s.wide_deg)
+        bias, doubt = found[0], s.wander_deg + found[1]
+        if abs(bias) <= s.wide_deg:
+            return np.radians(bias), np.radians(min(doubt, s.wide_deg))
+        # More than a compass is believed to be off. It may still be true, so it counts as doubt.
+        return 0.0, np.radians(abs(bias) + doubt)
 
 
 class _GrowthFit:
@@ -289,13 +325,14 @@ class Monitor:
         self.settings = settings
         self._anchors: deque[_Anchor] = deque()
         self._moved, self._flown, self._failures = np.zeros(2), 0.0, 0
-        self._last_step, self._variance = np.zeros(2), 0.0
+        self._last_step, self._variance, self._guessed = np.zeros(2), 0.0, 0.0
         self._legs: dict[int, _Leg] = {}  # by number, only those the anchors still need
         self._leg = 0
         self._scales: deque[float] = deque(maxlen=settings.leg_memory)
         self._level, self._reason = np.inf, "no position"
         self._alarm = True  # until the first position is confirmed
         self._confirmed = 0
+        self._witness: _Anchor | None = None  # the last position before a contradiction
         self._fix_flown = 0.0
         self._growth = _GrowthFit(settings)
         self._runs = _RunModel(settings)
@@ -322,8 +359,11 @@ class Monitor:
 
         position and radius_m are the navigator's estimate and 99% radius (nan and inf if it
         has none), motion is the odometry since the previous frame, and fixed says whether a
-        map fix was accepted. model_runs also needs the fix itself. parallel_filters needs
-        others: the (position, radius) of each filter that ignored some of the fixes.
+        map fix was accepted. Where odometry failed, motion_ok is False and motion may hold a
+        best guess; variance must then say how far off that guess may be. Without a variance
+        the last step is repeated instead. model_runs also needs the fix itself.
+        parallel_filters needs others: the (position, radius) of each filter that ignored some
+        of the fixes.
 
         growth by terms needs heading_deg, the compass heading odometry was computed with. It
         also uses variance, the (east, north) noise of this step, and what this frame's fix
@@ -331,18 +371,17 @@ class Monitor:
         motion = scale * odometry).
         """
         s = self.settings
-        motion_ok = motion_ok and bool(np.isfinite(motion).all())  # nan would hide every gap
+        moved, added, guessed, unknown = self._read(motion, motion_ok, variance)
         if s.growth != "flat":
             if self._turned(heading_deg):
                 self._leg += bool(self._legs)
                 self._legs[self._leg] = _Leg(float(heading_deg), self._moved, s)
-        if motion_ok:
-            self._last_step = np.asarray(motion, float)
-            self._variance += self._noise(variance)
-        else:
-            self._failures += 1  # best guess: it carried on as before
-        self._moved = self._moved + self._last_step
-        self._flown += float(np.linalg.norm(self._last_step))
+        self._last_step = moved
+        self._variance += added + self._wobble(moved, self._legs.get(self._leg))
+        self._guessed += guessed
+        self._failures += unknown
+        self._moved = self._moved + moved
+        self._flown += float(np.linalg.norm(moved))
 
         position = np.asarray(position, float)
         if not (np.isfinite(position).all() and np.isfinite(radius_m)):
@@ -369,6 +408,7 @@ class Monitor:
             self._flown,
             self._failures,
             self._variance,
+            self._guessed,
             self._leg,
             trusted=not s.model_runs or self._runs.chance <= 0.5,
         )
@@ -382,6 +422,8 @@ class Monitor:
         else:
             if s.independent_exit and self._alarm:
                 self._forget_if_confirmed(now, fixed)
+            if s.witness:
+                bounds += self._testimony(now)
             bounds += self._separation(position)
         self._remember(now, fixed)
         return self._decide(*max(bounds), fixed)
@@ -399,18 +441,34 @@ class Monitor:
         would allow. The arguments are those that step() will get. Nothing is judged here.
         """
         s = self.settings
-        motion_ok = motion_ok and bool(np.isfinite(motion).all())
-        moved = np.asarray(motion, float) if motion_ok else self._last_step
-        missing = 0.0 if motion_ok else s.missing_step_m
+        moved, added, guessed, unknown = self._read(motion, motion_ok, variance)
+        missing = s.missing_step_m * unknown
         if s.growth == "flat":
             distance = float(np.linalg.norm(moved))
-            return self._growth.carry(moved), self._growth.share * distance + missing
+            growth = self._growth.share * distance + 2 * float(np.sqrt(guessed)) + missing
+            return self._growth.carry(moved), growth
         turned = self._turned(heading_deg)
         leg = _Leg(float(heading_deg), self._moved, s) if turned else self._legs[self._leg]
-        return self._by_terms([(moved, leg)], self._noise(variance) if motion_ok else 0.0, missing)
+        return self._by_terms([(moved, leg)], added + self._wobble(moved, leg), missing)
 
-    def _noise(self, variance: Sequence[float] | None) -> float:
-        return self.settings.step_sigma_m**2 if variance is None else float(max(variance))
+    def _read(
+        self, motion: Sequence[float], motion_ok: bool, variance: Sequence[float] | None
+    ) -> tuple[np.ndarray, float, float, int]:
+        """(step, its variance, the part of that from guessing, 1 if nothing is known of it)."""
+        added = self.settings.step_sigma_m**2 if variance is None else float(np.max(variance))
+        # A nan in either would hide every gap from here on, so such a step counts as unknown.
+        finite = bool(np.isfinite(motion).all() and np.isfinite(added))
+        if finite and motion_ok:
+            return np.asarray(motion, float), added, 0.0, 0
+        if finite and variance is not None:
+            return np.asarray(motion, float), added, added, 0
+        return self._last_step, 0.0, 0.0, 1
+
+    def _wobble(self, step: np.ndarray, leg: _Leg | None) -> float:
+        """Variance of a step from the compass wobbling around its bias, new at every frame."""
+        if leg is None:  # growth="flat" keeps no legs
+            return 0.0
+        return float(step @ step) * float(np.sin(np.radians(leg.spread_deg()))) ** 2
 
     def _turned(self, heading_deg: float | None) -> bool:
         """Whether this heading starts a new leg."""
@@ -437,7 +495,8 @@ class Monitor:
         missing = s.missing_step_m * (self._failures - old.failures)
         if s.growth == "flat":
             carried = self._growth.carry(self._moved - old.moved)
-            return carried, self._growth.share * (self._flown - old.flown) + missing
+            guessed = 2 * float(np.sqrt(max(self._guessed - old.guessed, 0.0)))
+            return carried, self._growth.share * (self._flown - old.flown) + guessed + missing
         parts = []
         for number in range(old.leg, self._leg + 1):
             start = old.moved if number == old.leg else self._legs[number].start
@@ -450,7 +509,7 @@ class Monitor:
     ) -> tuple[np.ndarray, float]:
         """_since for displacements split by leg, with the summed variance of their steps."""
         stretch, scale_doubt = self._scale()
-        carried, turned, stretched = np.zeros(2), 0.0, 0.0
+        carried, turned, stretched, linked = np.zeros(2), 0.0, 0.0, 0.0
         for (east, north), leg in parts:
             bias, doubt = leg.bias()
             cos, sin = np.cos(bias), np.sin(bias)
@@ -458,15 +517,51 @@ class Monitor:
             length = float(np.hypot(east, north))
             turned += np.tan(doubt) * length
             stretched += scale_doubt * length
+            linked += np.hypot(np.tan(doubt), scale_doubt) * length  # sideways and along
         noise = 2 * np.sqrt(max(variance, 0.0))
-        linked = turned + stretched
-        together = noise + linked if self.settings.growth == "terms" else np.hypot(noise, linked)
+        if self.settings.growth == "terms":
+            together = noise + turned + stretched
+        else:
+            together = np.hypot(noise, linked)
         return stretch * carried, float(together + missing)
+
+    def _compare(self, position: np.ndarray, old: _Anchor) -> tuple[float, float]:
+        """(gap between position and the old one carried here, how wrong the carried one may be)."""
+        carried, growth = self._since(old)
+        gap = float(np.linalg.norm(position - old.position - carried))
+        if self.settings.growth == "terms_root":
+            return gap, float(np.hypot(old.radius, growth))
+        return gap, old.radius + growth
 
     def _bound(self, position: np.ndarray, old: _Anchor) -> float:
         """Largest error of position if the old one was right to within its radius."""
-        carried, growth = self._since(old)
-        return float(np.linalg.norm(position - old.position - carried)) + old.radius + growth
+        return sum(self._compare(position, old))
+
+    def _testimony(self, now: _Anchor) -> list[tuple[float, str]]:
+        """The bound from a witness, if there is one. Calls one when positions contradict."""
+        s = self.settings
+        if self._witness is None:
+            for window in (*sorted(s.windows_m), s.check_m):
+                back = [a for a in self._anchors if self._flown - a.flown >= window]
+                if back:
+                    gap, allowed = self._compare(now.position, back[-1])
+                    if gap > allowed + now.radius:  # both cannot be right
+                        self._witness = back[-1]
+                        break
+        witness = self._witness
+        if witness is None:
+            return []
+        gap, allowed = self._compare(now.position, witness)
+        if gap <= allowed + now.radius:
+            # On the old track again. The positions in between are the ones that were wrong, and
+            # comparing with them would keep the alarm on for no reason.
+            kept = [a for a in self._anchors if a.flown <= witness.flown]
+            self._anchors, self._witness = deque(kept or [witness]), None
+            return []
+        if self._flown - witness.flown > s.witness_m:
+            self._witness = None
+            return []
+        return [(gap + allowed, "witness")]
 
     def _separation(self, position: np.ndarray) -> list[tuple[float, str]]:
         usable = [a for a in self._anchors if a.trusted] or list(self._anchors)
@@ -484,7 +579,7 @@ class Monitor:
         return bounds
 
     def _remember(self, now: _Anchor, fixed: bool) -> None:
-        s, longest = self.settings, max(self.settings.windows_m)
+        s, longest = self.settings, max(*self.settings.windows_m, self.settings.check_m)
         if s.fit_growth and fixed:
             back = [a for a in self._anchors if self._flown - a.flown >= longest]
             # Near a turn-around the net displacement is short and the ratio means little.
@@ -498,7 +593,8 @@ class Monitor:
         keep = longest * (2 if s.model_runs else 1)
         while len(self._anchors) > 1 and self._flown - self._anchors[1].flown >= keep:
             self._anchors.popleft()
-        oldest = min(self._anchors[0].leg, self._fresh.leg if self._fresh else self._leg)
+        held = [a.leg for a in (self._anchors[0], self._fresh, self._witness) if a]
+        oldest = min(held)
         for number in [n for n in self._legs if n < oldest]:
             del self._legs[number]
 

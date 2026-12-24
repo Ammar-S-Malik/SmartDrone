@@ -87,7 +87,7 @@ fn nonsense_never_crashes_and_is_never_a_position() {
 #[test]
 fn a_step_that_is_not_a_number_counts_as_a_failed_one() {
     // nan compares as smaller than anything, so it would hide every gap that follows.
-    let fly = |broken: [f64; 2], ok: bool| -> Vec<f64> {
+    let fly = |broken: [f64; 2], ok: bool, variance: Option<[f64; 2]>| -> Vec<f64> {
         let mut monitor =
             Monitor::new(MonitorSettings { alert_limit_m: 200.0, ..MonitorSettings::default() })
                 .unwrap();
@@ -100,13 +100,15 @@ fn a_step_that_is_not_a_number_counts_as_a_failed_one() {
                 motion: if this { broken } else { [100.0, 0.0] },
                 motion_ok: ok || !this,
                 fixed: true,
+                variance: variance.filter(|_| this),
                 ..Observation::default()
             };
             monitor.step(&seen).unwrap().level_m
         };
         (0..60).map(level).collect()
     };
-    let levels = fly([f64::NAN; 2], true);
-    assert_eq!(levels, fly([0.0; 2], false));
+    let levels = fly([f64::NAN; 2], true, None);
+    assert_eq!(levels, fly([0.0; 2], false, None));
+    assert_eq!(levels, fly([100.0, 0.0], true, Some([4.0, f64::NAN])));
     assert!(levels[40] > 300.0);
 }

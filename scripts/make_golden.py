@@ -39,7 +39,7 @@ from smartdrone.geo.frames import LocalFrame
 from smartdrone.integrity.monitor import Monitor, MonitorSettings
 
 OUT = Path(__file__).parents[1] / "tests" / "golden"
-LARGEST_BYTES = 300_000
+LARGEST_BYTES = 350_000
 WIDTH = 110
 AREA_M2 = 4000.0**2
 
@@ -59,8 +59,8 @@ FILTER_SETTINGS = (
     *("lost", "inject_share"),
 )
 MONITOR_SETTINGS = (
-    *("alert_limit_m", "windows_m", "growth_share", "missing_step_m", "floor_m"),
-    *("recent_fix_m", "confirm_fixes"),
+    *("alert_limit_m", "windows_m", "check_m", "witness", "witness_m", "growth_share"),
+    *("missing_step_m", "floor_m", "recent_fix_m", "confirm_fixes"),
 )
 # What each option of the monitor reads on top of those.
 TERMS = ("growth", "step_sigma_m", "turn_deg", "leg_fixes", "leg_memory", "wide_deg")
@@ -821,11 +821,15 @@ def monitor() -> dict:
         around[k] |= {"motion": [-90.0, 0.0], "position": [90.0 * (14 - k), 0.0]}
     run = shifted(frames(40, 28.0, noise=3.0), range(28, 40), 300.0)
     changed(run, (9, 10, 21), fixed=False)
-    short = shifted(frames(66, 28.0, noise=3.0, seed=4), range(30, 35), -260.0)
+    short = shifted(frames(50, 28.0, noise=3.0, seed=4), range(30, 35), -260.0)
+    long = shifted(frames(40, 28.0, noise=3.0, seed=5), range(14, 34), 300.0)
+    outlasted = shifted(frames(37, 28.0, noise=3.0, seed=6), range(14, 37), 300.0)
+    guessed = changed(frames(12), (6, 7), motion_ok=False, fixed=False, variance=[1764.0, 1764.0])
     return {
         "notes": [
-            "motion is the odometry since the previous frame. Its value means nothing when "
-            "motion_ok is false.",
+            "motion is the odometry since the previous frame. When motion_ok is false it is a "
+            "guess, and variance, [east, north] in square metres, says how far off that may be. "
+            "Without a variance nothing is known of the step, and motion means nothing.",
             "null for a position and its radius: the filter had none.",
             "null for level_m: nothing can be promised. Python uses inf.",
             "When two bounds are equal, the reason that comes last in the alphabet is given.",
@@ -853,8 +857,15 @@ def monitor() -> dict:
             ),
             case(
                 "odometry_fails",
-                "One failed step may hide 300 m, so the level passes the limit.",
+                "Nothing is known of the step at frame 5. It may hide 300 m, so the level passes "
+                "the limit.",
                 given(changed(frames(9), (5,), motion_ok=False, motion=[0.0, 0.0])),
+            ),
+            case(
+                "odometry_fails_with_a_good_guess",
+                "At frames 6 and 7 the steps are guesses, 42 m off per axis. That counts as "
+                "noise, which costs far less.",
+                given(guessed, alert_limit_m=200.0),
             ),
             case(
                 "a_recovery_needs_three_fixes",
@@ -870,14 +881,33 @@ def monitor() -> dict:
             case(
                 "a_run_of_agreeing_false_fixes",
                 "From frame 28 on every fix is 300 m too far north. The filter follows and still "
-                "claims 28 m. Odometry saw no jump, so the level passes the limit and stays there.",
+                "claims 28 m. Odometry saw no jump, so the level passes the limit. Frame 22 is "
+                "the witness.",
                 given(run, alert_limit_m=200.0),
             ),
             case(
                 "a_short_run_and_the_way_back",
-                "Frames 30 to 34 are wrong. The alarm comes back each time the far end of a window "
-                "passes over them, 500, 1000 and 2000 m later.",
+                "Frames 30 to 34 are wrong. At frame 35 the position agrees with the witness "
+                "again, so the wrong ones are dropped and three fixes end the alarm.",
                 given(short, alert_limit_m=200.0),
+            ),
+            case(
+                "without_a_witness",
+                "The same flight. The alarm comes back each time the far end of a window passes "
+                "over the wrong frames, 500 and 1000 m later.",
+                given(short, alert_limit_m=200.0, witness=False),
+            ),
+            case(
+                "a_run_longer_than_the_windows",
+                "Frames 14 to 33 are wrong, 1.8 km. Both ends of each window are then wrong alike, "
+                "but the witness is from before the run, so the alarm stays on to its end.",
+                given(long, alert_limit_m=200.0),
+            ),
+            case(
+                "a_run_that_outlasts_the_witness",
+                "What the monitor cannot do. Once the witness is dropped, here after 1.5 km "
+                "instead of the usual 6, the wrong position is trusted.",
+                given(outlasted, alert_limit_m=200.0, witness_m=1500.0),
             ),
         ],
     }
@@ -964,7 +994,8 @@ def monitor_options() -> dict:
             ),
             case(
                 "growth_terms_root",
-                "The same flight, with noise joined to the rest as the root of squares.",
+                "The same flight, with independent terms and those at right angles joined as the "
+                "root of squares.",
                 given(survey(), TERMS, growth="terms_root"),
             ),
             refused(

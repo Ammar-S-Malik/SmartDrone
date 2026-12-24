@@ -39,9 +39,8 @@ SCORES += ["clean_block_bound_pct"]
 ABOUT = {
     "03": (
         "Flight 03 of the UAV-VisLoc dataset (github.com/IntelliSensing/UAV-VisLoc).",
-        "Flight 03 is the development flight: the system was built and adjusted while looking at "
-        "it. The size of a pixel on the ground was measured with its true positions, those from "
-        "after GPS is lost included. So this is not a test result.",
+        "Flight 03 is a development flight: the system was built and adjusted while looking at it, "
+        "so this is not a test result.",
     ),
     "x01": (
         "Flight 01 of the extended UAV-VisLoc set (Zenodo 24442075, CC BY 4.0), with positions "

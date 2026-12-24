@@ -92,20 +92,31 @@ MONITOR: dict[str, tuple[str, dict, dict]] = {
     # With parallel_filters the monitor compares with other filters INSTEAD of older positions.
     # It is given no other filter, so only the filter's radius and the floor are left.
     "solution separation": ("filter radius and floor only", {"parallel_filters": True}, {}),
-    "500 m window": ("", {"windows_m": (1000.0, 2000.0)}, {}),
-    "1000 m window": ("", {"windows_m": (500.0, 2000.0)}, {}),
-    "2000 m window": ("", {"windows_m": (500.0, 1000.0)}, {}),
-    "noise term": ("step noise counts as zero", {}, {"variances": ZERO}),
-    "heading term": ("compass taken as exact", {"wide_deg": 0.0}, {}),
-    "heading measured by fixes": ("10 degrees of doubt at all times", {}, {"rotations_deg": NAN}),
+    "500 m window": ("", {"windows_m": (1000.0,)}, {}),
+    "1000 m window": ("", {"windows_m": (500.0,)}, {}),
+    "witness": ("an alarm ends when the windows agree", {"witness": False}, {}),
+    "far check for a contradiction": ("nothing beyond 1000 m calls one", {"check_m": 1000.0}, {}),
+    "noise term": ("step noise is zero, compass wobble stays", {}, {"variances": ZERO}),
+    "heading term": (
+        "compass taken as exact",
+        {"wide_deg": 0.0, "rotation_sigma_deg": 0.0},
+        {"rotations_deg": NAN},
+    ),
+    "heading measured by fixes": ("15 degrees of doubt at all times", {}, {"rotations_deg": NAN}),
     "scale term": ("height taken as exact", {"scale_share": 0.0, "scale_limit": 0.0}, {}),
     "scale measured by fixes": ("2% of doubt at all times", {}, {"scales": NAN}),
     "terms of the drift model": ("a flat 5% of distance", {"growth": "flat"}, {}),
     "root of summed squares": ("a plain sum of the terms", {"growth": "terms"}, {}),
     "known floor": ("", {"floor_m": 0.0}, {}),
     "confirmation before leaving LOST": ("one fix is enough", {"confirm_fixes": 1}, {}),
-    # The one row that adds something: this is off in the system as it stands.
+    # The rows that add something: these are off in the system as it stands.
     "independent_exit, ADDED": ("it is off by default", {"independent_exit": True}, {}),
+    "2000 m window, ADDED": ("", {"windows_m": (500.0, 1000.0, 2000.0)}, {}),
+    "2000 m window, no witness": (
+        "as it was before the witness",
+        {"windows_m": (500.0, 1000.0, 2000.0), "witness": False},
+        {},
+    ),
 }
 
 

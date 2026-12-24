@@ -2,6 +2,8 @@
 
     uv run python scripts/make_figures.py 03            draw from saved results only
     uv run python scripts/make_figures.py 03 --tables   remake the main tables first
+    uv run python scripts/make_figures.py x05 --saved   error and radius of a test flight, from
+                                                        the scores its one planned run saved
 
 path_<flight>      where the aircraft was, and where two methods thought it was
 radius_<flight>    error and claimed radius along the flight, with the alarms
@@ -133,8 +135,17 @@ def spans(mask: np.ndarray, at: np.ndarray) -> list[tuple[float, float]]:
     return [(at[start], at[min(stop, last)]) for start, stop in edges.reshape(-1, 2)]
 
 
-def draw_radius(flight: str, truth_csv: Path, limit: float = LIVE_LIMIT_M) -> None:
-    run, first = read_run(live_path(flight), truth_csv), live_first(flight)
+def saved_live(flight: str) -> Run:
+    """The live loop from where GPS is lost, as test_report.py saved it."""
+    table = pd.read_csv(f"outputs/evaluation/scored_{flight}.csv")
+    table = table[(table.method == LIVE) & (table.alert_limit_m == LIVE_LIMIT_M)]
+    return Run(table.error_m, table.protection_m, table.t_s, table.distance_m)
+
+
+def draw_radius(
+    flight: str, run: Run, first: int, limit: float = LIVE_LIMIT_M, top_m: float | None = None
+) -> None:
+    """run[first] is the first frame without GPS. Nothing above top_m is drawn."""
     flown, scored = run.distance_m / 1000, slice(first, None)
     alarm = run.protection_m > limit
     outside = run.error_m[scored] > run.protection_m[scored]
@@ -159,19 +170,20 @@ def draw_radius(flight: str, truth_csv: Path, limit: float = LIVE_LIMIT_M) -> No
     axes.annotate(
         f"largest error {run.error_m[worst]:.0f} m,\nalarm {'on' if alarm[worst] else 'OFF'}",
         (flown[worst], run.error_m[worst]),
-        (-30 if late else 30, 85),  # well above both curves
+        (-30 if late else 30, 85 if top_m is None else 12),  # clear of both curves
         textcoords="offset points",
         va="center",
         ha="right" if late else "left",
         color=INK,
         fontsize=9.5,
         arrowprops={"arrowstyle": "-", "color": MUTED, "linewidth": 0.8},
+        bbox={"facecolor": SURFACE, "edgecolor": "none", "alpha": 0.85, "pad": 2},
     )
     axes.axhline(limit, color=MUTED, linewidth=1.5, linestyle=(0, (4, 2.7)))
     axes.text(0.4, limit, f"alert limit\n{limit:.0f} m", va="bottom", color=INK, fontsize=10)
-    axes.set(xlim=(0, flown[-1]), ylim=(0, None))
+    axes.set(xlim=(0, flown[-1]), ylim=(0, top_m))
     axes.set_xlabel("Distance flown (km)", color=INK)
-    axes.set_ylabel("Metres", color=INK)
+    axes.set_ylabel("Metres" if top_m is None else f"Metres, cut off at {top_m:.0f}", color=INK)
     axes.bar(0, 0, color=ALARM, alpha=0.45, label="Alarm on: radius over the limit")
     figure.legend(**LEGEND)
     write(figure, f"radius_{flight}")
@@ -237,14 +249,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("flight", nargs="?", default="03")
     parser.add_argument("--tables", action="store_true", help="first remake the main tables")
+    parser.add_argument("--saved", action="store_true", help="only the radius, from saved scores")
     parser.add_argument("--invented", type=int, default=60, metavar="N", help="with --tables")
     args = parser.parse_args()
+    if args.saved:
+        draw_radius(args.flight, saved_live(args.flight), 0, top_m=3 * LIVE_LIMIT_M)
+        return
     if args.tables:
         real_table(args.flight)
         invented_table(args.invented, 1000)
     truth_csv = Path("data/processed") / args.flight / "truth.csv"
     draw_path(args.flight, truth_csv)
-    draw_radius(args.flight, truth_csv)
+    run = read_run(live_path(args.flight), truth_csv)
+    draw_radius(args.flight, run, live_first(args.flight))
     draw_invented_stanford()
     draw_invented_tradeoff()
 

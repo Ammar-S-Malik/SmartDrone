@@ -2190,11 +2190,19 @@ z
     </g>
    </g>
    <g id="patch_9">
-    <path d="M 325.873898 186.332116 
-Q 295.782495 220.625948 265.691092 254.919779 
+    <path d="M 325.882189 186.322667 
+Q 295.786729 220.621122 265.69127 254.919576 
 " style="fill: none; stroke: #666666; stroke-width: 0.8; stroke-linecap: round"/>
    </g>
    <g id="text_20">
+    <g id="patch_10">
+     <path d="M 292.376631 184.821107 
+L 385.534522 184.821107 
+L 385.534522 158.025912 
+L 292.376631 158.025912 
+z
+" style="fill: #ffffff; opacity: 0.85"/>
+    </g>
     <!-- largest error 40 m, -->
     <g style="fill: #191919" transform="translate(294.371631 168.190355) scale(0.095 -0.095)">
      <defs>
@@ -3249,7 +3257,7 @@ L 207.732812 301.897656
      <use xlink:href="#DejaVuSans-55" transform="translate(445.15625 0)"/>
     </g>
    </g>
-   <g id="patch_10">
+   <g id="patch_11">
     <path d="M 284.359375 305.397656 
 L 304.359375 305.397656 
 L 304.359375 298.397656 

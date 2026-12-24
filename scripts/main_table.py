@@ -70,15 +70,19 @@ def monitor_levels(
     particle: tuple[np.ndarray, np.ndarray],
     limit_m: float,
     growth: str,
+    **changes,
 ) -> np.ndarray:
-    """The monitor's level per frame, on top of the particle filter's (positions, radii)."""
+    """The monitor's level per frame, on top of the particle filter's (positions, radii).
+
+    changes are settings of the monitor that differ from the default.
+    """
     steps, _ = motions(records, KalmanSettings().missing_sigma_mps)
     levels, _, _ = run_monitor(
         *particle,
         steps,
         np.array([record.odom.ok for record in records]),
         np.array([record.fix is not None for record in records]),
-        MonitorSettings(alert_limit_m=limit_m, growth=growth),
+        MonitorSettings(alert_limit_m=limit_m, growth=growth, **changes),
         np.array([(r.fix.e, r.fix.n) if r.fix else (np.nan, np.nan) for r in records]),
         **sensors(records, KalmanSettings().missing_sigma_mps),
     )
@@ -102,6 +106,17 @@ def claims(
     }
 
 
+def saved_filter(flight: str) -> tuple[list[Record], tuple[np.ndarray, np.ndarray]]:
+    """The records of a flight and the particle filter's (positions, radii), as saved."""
+    source = Path("outputs/phase2")
+    origin = json.loads((source / f"origin_{flight}.json").read_text("utf-8"))
+    table = pd.read_csv(source / f"path_particle_{flight}.csv")
+    local = LocalFrame(origin["lat"], origin["lon"])
+    positions = np.c_[local.to_en(table.lat.to_numpy(), table.lon.to_numpy())]
+    radii = table.pl_m.fillna(np.inf).to_numpy()
+    return read_records(source / f"records_{flight}.jsonl"), (positions, radii)
+
+
 def flight_runs(flight: str, truth_csv: Path, first: int) -> Runs:
     """Every method on a real flight, from the files of run_fusion.py and run_navigation.py."""
     source = Path("outputs/phase2")
@@ -116,11 +131,7 @@ def flight_runs(flight: str, truth_csv: Path, first: int) -> Runs:
         raise SystemExit(f"refused: older than {records_path}, so make again: {', '.join(old)}")
 
     scored = {name: read_run(path, truth_csv, first) for name, path in paths.items()}
-    records, origin = read_records(records_path), json.loads(origin_path.read_text("utf-8"))
-    table = pd.read_csv(paths["particle"])
-    local = LocalFrame(origin["lat"], origin["lon"])
-    positions = np.c_[local.to_en(table.lat.to_numpy(), table.lon.to_numpy())]
-    particle = positions, table.pl_m.fillna(np.inf).to_numpy()
+    records, particle = saved_filter(flight)
     kalman_radii = pd.read_csv(paths["kalman"]).pl_m.fillna(np.inf).to_numpy()
 
     runs = {ODOMETRY: dict.fromkeys(ALERT_LIMITS_M, [scored["odometry"]])}
@@ -177,6 +188,9 @@ def invented_runs(flights: int, first_number: int) -> Runs:
 def error_quantiles(blocks: list[Run], shares: tuple[float, ...]) -> np.ndarray:
     """(value, low, high) of the error's quantiles, with whole blocks resampled as in metrics."""
     errors = [block.error_m[np.isfinite(block.error_m)] for block in blocks]
+    errors = [error for error in errors if len(error)]  # no position, so no error to speak of
+    if not errors:
+        return np.full((len(shares), 3), np.nan)
     draws = np.random.default_rng(0).integers(0, len(errors), (SAMPLES, len(errors)))
     drawn = [np.quantile(np.concatenate([errors[i] for i in draw]), shares) for draw in draws]
     low, high = np.percentile(drawn, [2.5, 97.5], axis=0)
@@ -210,12 +224,14 @@ def scaled_to(runs: list[Run], limit_m: float, availability_pct: float) -> list[
     gives the exact factor. Frames with equal levels change together, so the share can come out
     higher than asked. None if too many frames promise nothing at any factor.
     """
-    ratios = np.sort(limit_m / np.concatenate([run.protection_m for run in runs]))[::-1]
+    with np.errstate(divide="ignore"):  # a level of zero is available at any factor
+        ratios = np.sort(limit_m / np.concatenate([run.protection_m for run in runs]))[::-1]
     needed = int(np.ceil(availability_pct / 100 * len(ratios) - 1e-9))
     if needed == 0 or ratios[needed - 1] == 0:
         return None
     factor = np.nextafter(ratios[needed - 1], 0)  # so that rounding cannot tip it over
-    return [replace(run, protection_m=run.protection_m * factor) for run in runs]
+    with np.errstate(over="ignore"):  # after an endless factor, only the zeros stay available
+        return [replace(run, protection_m=run.protection_m * factor) for run in runs]
 
 
 def matched(runs: Runs, reference: str, segment_m: float | None) -> pd.DataFrame:

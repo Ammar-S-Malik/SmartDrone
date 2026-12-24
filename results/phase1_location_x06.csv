@@ -1,0 +1,3 @@
+position,frames,accepted_pct,median_m,p90_m,over_30m_pct,over_1km_pct,max_m,offset_ahead_m,offset_right_m
+uncorrected,252,70.24,16.17,29.4,10.17,0,61.53,7.052,3.06
+tilt_corrected,252,70.24,7.852,14.13,0,0,24.65,2.17,0.6979

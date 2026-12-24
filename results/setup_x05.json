@@ -1,0 +1,20 @@
+{
+ "flight": "x05",
+ "frames": 473,
+ "gps_frames": 40,
+ "left_out_at_the_start": 0,
+ "turned_by": "phi1",
+ "matched": 39,
+ "height_m": 505.0,
+ "height_from_tilt_m": 366.9,
+ "its_standard_error_m": 8.3,
+ "rotation_deg": -1.8,
+ "footprint_m": 176.3,
+ "warning": "the scale puts the ground 505 m below, but the tilt says 367 m, give or take 8",
+ "table": {
+  "gsd_per_m": 0.000246971,
+  "ground_m": 1808.0,
+  "tile_m": 170.0,
+  "crop_m": 300.0
+ }
+}

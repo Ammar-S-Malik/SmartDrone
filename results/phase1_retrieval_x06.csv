@@ -1,0 +1,3 @@
+descriptor,frames,tiles,recall_at_1_pct,recall_at_5_pct,recall_at_10_pct,random_at_1_pct,random_at_5_pct,random_at_10_pct,first_median_m,first_over_1km_pct
+grid,252,1120,49.6,74.6,83.33,1.126,5.506,10.71,158.4,19.84
+average,252,1120,28.17,56.75,72.22,1.126,5.506,10.71,566.4,30.16

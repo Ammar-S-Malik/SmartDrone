@@ -1,0 +1,105 @@
+{
+ "command": [
+  "scripts/retrieve_tiles.py",
+  "data/processed/uav_visloc_extended",
+  "x05"
+ ],
+ "commit": "d430894691ad6c2d99473989ee4929f15fb5102c",
+ "uncommitted_changes": true,
+ "versions": {
+  "python": "3.12.8",
+  "matplotlib": "3.11.2",
+  "numpy": "2.5.5",
+  "opencv-python-headless": "5.1.0.95",
+  "pandas": "3.1.2",
+  "pyproj": "3.8.0",
+  "rasterio": "1.5.2",
+  "kornia": "0.9.2",
+  "torch": "2.14.1+cu130",
+  "torchvision": "0.29.1+cu130"
+ },
+ "inputs": {
+  "configs/flights.toml#x05": {
+   "sha256": "731408072b9b57e4637ad1b1f5bb59adfe2129f0a69b31d9233ff3d9273b9b04"
+  },
+  "data/processed/x05/frames.csv": {
+   "sha256": "9cd9523d2ecd95e53f69c88815766c9f08617ea2a8bc90f76fd95a9523792d5b"
+  },
+  "data/processed/x05/truth.csv": {
+   "sha256": "ad1934179a81b4b2401f489992244a4288aba1dc13bf69d7fe03a3bd739cfe39"
+  },
+  "data/processed/uav_visloc_extended/x05/satellitex05.tif": {
+   "sha256": "28bdca39c2cd1548f1896ae70865c1c6d1afe0744473257f8ef37a266d6661e7"
+  },
+  "data/processed/uav_visloc_extended/x05/drone/*.JPG": {
+   "files": 473,
+   "sha256": "d580a612fe3b829ecbda796d1122a69cc0ac0a7f08d3cf1c9f000d99385cd6df"
+  }
+ },
+ "settings": {
+  "python/smartdrone/data/flight_config.py": {
+   "PATH": "Path(__file__).parents[3] / 'configs' / 'flights.toml'",
+   "FlightConfig.gsd_m": "None",
+   "FlightConfig.gsd_per_m": "None",
+   "FlightConfig.ground_m": "0.0",
+   "FlightConfig.tile_m": "210.0",
+   "FlightConfig.crop_m": "600.0",
+   "load(path)": "PATH"
+  },
+  "python/smartdrone/data/held_out.py": {
+   "ROOT": "Path(__file__).parents[3]",
+   "RUN": "'SMARTDRONE_TEST_RUN'"
+  },
+  "python/smartdrone/data/uav_visloc.py": {
+   "FRAME_COLUMNS": "['frame', 't', 'filename', 'height_m', 'omega', 'kappa', 'phi1', 'phi2']",
+   "TRUTH_COLUMNS": "['frame', 'lat', 'lon']",
+   "Frame.turned_deg": "0.0",
+   "prepare(skip)": "0"
+  },
+  "python/smartdrone/eval/manifest.py": {
+   "PACKAGE": "'smartdrone'",
+   "ABSOLUTE": "re.compile('(?<![A-Za-z])[A-Za-z]:[\\\\\\\\/]|(?<![\\\\w./:])/(?:home|Users|root|mnt|tmp)/')",
+   "hash_inputs(cache_path)": "None",
+   "hash_weights(cache_path)": "None",
+   "describe(cache_path)": "None",
+   "check_frozen(allowed)": "()"
+  },
+  "python/smartdrone/vision/dinov2.py": {
+   "WEIGHTS": "'https://dl.fbaipublicfiles.com/dinov2/dinov2_vitb14/dinov2_vitb14_pretrain.pth'",
+   "TILE_PX": "224",
+   "TILE_M": "210.0",
+   "TILE_GSD": "TILE_M / TILE_PX",
+   "GRID": "4",
+   "BATCH": "96",
+   "frame_tile(tile_m)": "TILE_M",
+   "load(device)": "'cuda'"
+  },
+  "python/smartdrone/vision/retrieval.py": {
+   "INDEX_JSON": "'map_index.json'",
+   "INDEX_DESCRIPTORS": "'descriptors.npz'",
+   "FORMAT_VERSION": "1"
+  },
+  "scripts/retrieve_tiles.py": {
+   "STRIDE_M": "75.0",
+   "SEPARATION_M": "200.0",
+   "HIT_M": "150.0",
+   "LEVELS": "(1, 5, 10)"
+  }
+ },
+ "code": {
+  "python/smartdrone/data/__init__.py": "3543b4693a36a109",
+  "python/smartdrone/data/flight_config.py": "327feb6d49e8b948",
+  "python/smartdrone/data/held_out.py": "a38444265611f067",
+  "python/smartdrone/data/uav_visloc.py": "86acc998f90f1ac9",
+  "python/smartdrone/eval/manifest.py": "17edc9553a360982",
+  "python/smartdrone/geo/frames.py": "9ac2140acdd829c3",
+  "python/smartdrone/geo/maps.py": "09bdef37f0e4197f",
+  "python/smartdrone/vision/dinov2.py": "81cf85d684b493a4",
+  "python/smartdrone/vision/northup.py": "b11127f6506e9c1f",
+  "python/smartdrone/vision/retrieval.py": "b4e88cfdbe653040",
+  "scripts/retrieve_tiles.py": "d080a5de0ac8718b"
+ },
+ "weights": {
+  "dinov2_vitb14_pretrain.pth": "0b8b82f85de91b424aded121c7e1dcc2b7bc6d0adeea651bf73a13307fad8c73"
+ }
+}

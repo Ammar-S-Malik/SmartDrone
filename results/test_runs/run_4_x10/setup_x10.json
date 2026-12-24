@@ -1,0 +1,8 @@
+{
+ "flight": "x10",
+ "frames": 144,
+ "gps_frames": 18,
+ "left_out_at_the_start": 0,
+ "turned_by": "phi1",
+ "stopped": "no scale that 3 of 18 frames agree on"
+}

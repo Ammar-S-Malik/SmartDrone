@@ -1,0 +1,10 @@
+first_frame,calibrated,method,frames,median_m,p90_m,max_m,median_radius_m,outside_radius_pct
+0,False,odometry,252,371.7,642.5,845.7,,
+0,False,kalman,252,10.64,27.47,177.7,26.59,1.19
+0,False,particle,252,12.46,36,217,25.35,3.968
+37,False,odometry,215,421.4,661.9,845.7,,
+37,False,kalman,215,10.99,27.65,177.7,27.35,0.9302
+37,False,particle,215,13.07,47.22,217,25.85,3.721
+37,True,odometry,215,421.4,661.9,845.7,,
+37,True,kalman,215,8.87,23.14,177.7,12.63,13.49
+37,True,particle,215,9.292,40.42,217,12.35,14.42

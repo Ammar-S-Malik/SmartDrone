@@ -26,8 +26,8 @@ def test_the_matching_crops_follow_the_size_of_the_frames():
 
 
 def test_an_unknown_flight_is_refused():
-    with pytest.raises(LookupError, match="'x05' has no scale"):
-        flight_config.load("x05")
+    with pytest.raises(LookupError, match="'no such flight' has no scale"):
+        flight_config.load("no such flight")
 
 
 def test_a_calibrated_scale_follows_the_height_above_the_ground():

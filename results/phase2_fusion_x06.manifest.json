@@ -1,0 +1,140 @@
+{
+ "command": [
+  "scripts/run_fusion.py",
+  "data/processed/uav_visloc_extended",
+  "x06"
+ ],
+ "commit": "d430894691ad6c2d99473989ee4929f15fb5102c",
+ "uncommitted_changes": true,
+ "versions": {
+  "python": "3.12.8",
+  "matplotlib": "3.11.2",
+  "numpy": "2.5.5",
+  "opencv-python-headless": "5.1.0.95",
+  "pandas": "3.1.2",
+  "pyproj": "3.8.0",
+  "rasterio": "1.5.2",
+  "kornia": "0.9.2",
+  "torch": "2.14.1+cu130",
+  "torchvision": "0.29.1+cu130"
+ },
+ "inputs": {
+  "configs/flights.toml#x06": {
+   "sha256": "a1af58e8bfe3a48f8aafe797baf06ebe0a06d8d16bb173ae5e9694469d0f6a8c"
+  },
+  "data/processed/x06/frames.csv": {
+   "sha256": "e5768c9624ee749a637fec5bc627c7bd04cd3c768520e980e612a6a5529955df"
+  },
+  "data/processed/x06/truth.csv": {
+   "sha256": "b108b7fad6b06ba64cd42bd4f277313954f701b5d01b538a18910e067b39bf78"
+  },
+  "outputs/phase1/fixes_x06.csv": {
+   "sha256": "54888b84fd737aaa4d6d44eabbc107021e7dcd5bf59537716c9dcaf0839f2f33"
+  },
+  "outputs/phase2/odometry_x06.csv": {
+   "sha256": "d9e68273720cc50e0f693e8045425a2fe15293dd4c4553923af00d4a8ab00546"
+  },
+  "data/processed/uav_visloc_extended/x06/satellitex06.tif": {
+   "sha256": "16b5b7d4116c3b65c6a06604933e4661aceee682a1b8cef9495da47aebe22374"
+  }
+ },
+ "settings": {
+  "python/smartdrone/data/flight_config.py": {
+   "PATH": "Path(__file__).parents[3] / 'configs' / 'flights.toml'",
+   "FlightConfig.gsd_m": "None",
+   "FlightConfig.gsd_per_m": "None",
+   "FlightConfig.ground_m": "0.0",
+   "FlightConfig.tile_m": "210.0",
+   "FlightConfig.crop_m": "600.0",
+   "load(path)": "PATH"
+  },
+  "python/smartdrone/data/held_out.py": {
+   "ROOT": "Path(__file__).parents[3]",
+   "RUN": "'SMARTDRONE_TEST_RUN'"
+  },
+  "python/smartdrone/data/records.py": {
+   "FIX_SIGMA_M": "15.0",
+   "TURN_DEG": "30.0",
+   "TURN_SIGMA_M": "30.0",
+   "SPEED_STEPS": "5",
+   "START_SPEED_MPS": "30.0",
+   "Fix.quality": "field(default_factory=dict)",
+   "Record.fix": "None",
+   "Record.agl": "None",
+   "Record.heading_deg": "None",
+   "join_records(frames)": "()",
+   "join_records(fix_sigma_m)": "FIX_SIGMA_M",
+   "MotionReader.__init__(turn_sigma_m)": "TURN_SIGMA_M",
+   "motions(turn_sigma_m)": "TURN_SIGMA_M"
+  },
+  "python/smartdrone/data/uav_visloc.py": {
+   "FRAME_COLUMNS": "['frame', 't', 'filename', 'height_m', 'omega', 'kappa', 'phi1', 'phi2']",
+   "TRUTH_COLUMNS": "['frame', 'lat', 'lon']",
+   "Frame.turned_deg": "0.0",
+   "prepare(skip)": "0"
+  },
+  "python/smartdrone/eval/manifest.py": {
+   "PACKAGE": "'smartdrone'",
+   "ABSOLUTE": "re.compile('(?<![A-Za-z])[A-Za-z]:[\\\\\\\\/]|(?<![\\\\w./:])/(?:home|Users|root|mnt|tmp)/')",
+   "hash_inputs(cache_path)": "None",
+   "hash_weights(cache_path)": "None",
+   "describe(cache_path)": "None",
+   "check_frozen(allowed)": "()"
+  },
+  "python/smartdrone/fusion/calibration.py": {
+   "MIN_SIGMA_M": "5.0",
+   "MIN_FIXES": "10"
+  },
+  "python/smartdrone/fusion/kalman.py": {
+   "GATE": "{2: 9.21, 3: 11.34}",
+   "KalmanSettings.confirm": "3",
+   "KalmanFilter.__init__(settings)": "KalmanSettings()",
+   "run_kalman(settings)": "KalmanSettings()"
+  },
+  "python/smartdrone/fusion/particle.py": {
+   "E_LIMITS": "(0.01, 0.99)",
+   "ParticleSettings.count": "4000",
+   "ParticleSettings.rotation_limit_deg": "20.0",
+   "ParticleSettings.lost": "0.0001",
+   "ParticleSettings.inject_share": "0.03",
+   "ParticleFilter.__init__(false_probability)": "default_false_probability",
+   "ParticleFilter.__init__(seed)": "0",
+   "ParticleFilter.__init__(settings)": "ParticleSettings()",
+   "run_particles(false_probability)": "default_false_probability",
+   "run_particles(seed)": "0",
+   "run_particles(settings)": "ParticleSettings()"
+  },
+  "python/smartdrone/fusion/settings.py": {
+   "SHARED_OFFSET_M": "5.0",
+   "MotionSettings.step_sigma_m": "2.0",
+   "MotionSettings.missing_sigma_mps": "6.0",
+   "MotionSettings.heading_sigma_deg": "5.0",
+   "MotionSettings.heading_walk_deg": "0.3",
+   "MotionSettings.scale_sigma": "0.03",
+   "MotionSettings.scale_walk": "0.001",
+   "MotionSettings.rotation_sigma_deg": "1.0",
+   "MotionSettings.offset_sigma_m": "0.0",
+   "MotionSettings.offset_distance_m": "600.0"
+  },
+  "scripts/run_fusion.py": {
+   "SYNTHETIC_AREA_M2": "8000.0 ** 2",
+   "synthetic_flight(frames)": "400"
+  }
+ },
+ "code": {
+  "python/smartdrone/data/__init__.py": "3543b4693a36a109",
+  "python/smartdrone/data/flight_config.py": "327feb6d49e8b948",
+  "python/smartdrone/data/held_out.py": "a38444265611f067",
+  "python/smartdrone/data/records.py": "199a5c7258477dcc",
+  "python/smartdrone/data/uav_visloc.py": "86acc998f90f1ac9",
+  "python/smartdrone/eval/manifest.py": "17edc9553a360982",
+  "python/smartdrone/fusion/calibration.py": "0d2f16588d853dd4",
+  "python/smartdrone/fusion/kalman.py": "e0fa7b6e825621d7",
+  "python/smartdrone/fusion/particle.py": "7eae39ac3ea50051",
+  "python/smartdrone/fusion/settings.py": "162e401c8ff73597",
+  "python/smartdrone/geo/frames.py": "9ac2140acdd829c3",
+  "python/smartdrone/geo/maps.py": "09bdef37f0e4197f",
+  "scripts/run_fusion.py": "cb63a3445e880356"
+ },
+ "weights": {}
+}

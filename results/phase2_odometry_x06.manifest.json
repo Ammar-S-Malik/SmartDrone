@@ -1,0 +1,103 @@
+{
+ "command": [
+  "scripts/run_odometry.py",
+  "data/processed/uav_visloc_extended",
+  "x06"
+ ],
+ "commit": "d430894691ad6c2d99473989ee4929f15fb5102c",
+ "uncommitted_changes": true,
+ "versions": {
+  "python": "3.12.8",
+  "matplotlib": "3.11.2",
+  "numpy": "2.5.5",
+  "opencv-python-headless": "5.1.0.95",
+  "pandas": "3.1.2",
+  "pyproj": "3.8.0",
+  "rasterio": "1.5.2",
+  "kornia": "0.9.2",
+  "torch": "2.14.1+cu130",
+  "torchvision": "0.29.1+cu130"
+ },
+ "inputs": {
+  "configs/flights.toml#x06": {
+   "sha256": "a1af58e8bfe3a48f8aafe797baf06ebe0a06d8d16bb173ae5e9694469d0f6a8c"
+  },
+  "data/processed/x06/frames.csv": {
+   "sha256": "e5768c9624ee749a637fec5bc627c7bd04cd3c768520e980e612a6a5529955df"
+  },
+  "data/processed/x06/truth.csv": {
+   "sha256": "b108b7fad6b06ba64cd42bd4f277313954f701b5d01b538a18910e067b39bf78"
+  },
+  "data/processed/uav_visloc_extended/x06/drone/*.JPG": {
+   "files": 338,
+   "sha256": "4029c329362a189b54bd8f9e02cbda732417199535b5a59c6513d1dc4644d822"
+  }
+ },
+ "settings": {
+  "python/smartdrone/data/flight_config.py": {
+   "PATH": "Path(__file__).parents[3] / 'configs' / 'flights.toml'",
+   "FlightConfig.gsd_m": "None",
+   "FlightConfig.gsd_per_m": "None",
+   "FlightConfig.ground_m": "0.0",
+   "FlightConfig.tile_m": "210.0",
+   "FlightConfig.crop_m": "600.0",
+   "load(path)": "PATH"
+  },
+  "python/smartdrone/data/held_out.py": {
+   "ROOT": "Path(__file__).parents[3]",
+   "RUN": "'SMARTDRONE_TEST_RUN'"
+  },
+  "python/smartdrone/data/uav_visloc.py": {
+   "FRAME_COLUMNS": "['frame', 't', 'filename', 'height_m', 'omega', 'kappa', 'phi1', 'phi2']",
+   "TRUTH_COLUMNS": "['frame', 'lat', 'lon']",
+   "Frame.turned_deg": "0.0",
+   "prepare(skip)": "0"
+  },
+  "python/smartdrone/eval/manifest.py": {
+   "PACKAGE": "'smartdrone'",
+   "ABSOLUTE": "re.compile('(?<![A-Za-z])[A-Za-z]:[\\\\\\\\/]|(?<![\\\\w./:])/(?:home|Users|root|mnt|tmp)/')",
+   "hash_inputs(cache_path)": "None",
+   "hash_weights(cache_path)": "None",
+   "describe(cache_path)": "None",
+   "check_frozen(allowed)": "()"
+  },
+  "python/smartdrone/vision/odometry.py": {
+   "REDUCE": "4",
+   "KEYPOINTS": "2000",
+   "Limits.min_inliers": "30",
+   "Limits.ransac_m": "3.0",
+   "Limits.max_scale_change": "0.05",
+   "Limits.max_turn_deg": "15.0",
+   "Limits.max_speed_mps": "60.0",
+   "Noise.tilt_deg": "0.5",
+   "Noise.mount_deg": "2.0",
+   "Step.de": "float('nan')",
+   "Step.dn": "float('nan')",
+   "Step.var_e": "float('nan')",
+   "Step.var_n": "float('nan')",
+   "Step.inliers": "0",
+   "on_ground(use_tilt)": "True",
+   "fit_motion(limits)": "Limits()",
+   "motion(use_tilt)": "True",
+   "motion(noise)": "Noise()",
+   "motion(gsd1)": "None"
+  },
+  "scripts/run_odometry.py": {
+   "THREADS": "4",
+   "CHUNK": "64",
+   "SEGMENT_M": "2000.0",
+   "METHODS": "{'tilt corrected': True, 'no tilt correction': False}"
+  }
+ },
+ "code": {
+  "python/smartdrone/data/__init__.py": "3543b4693a36a109",
+  "python/smartdrone/data/flight_config.py": "327feb6d49e8b948",
+  "python/smartdrone/data/held_out.py": "a38444265611f067",
+  "python/smartdrone/data/uav_visloc.py": "86acc998f90f1ac9",
+  "python/smartdrone/eval/manifest.py": "17edc9553a360982",
+  "python/smartdrone/geo/frames.py": "9ac2140acdd829c3",
+  "python/smartdrone/vision/odometry.py": "3ee5390dd3341952",
+  "scripts/run_odometry.py": "8b0d94168c91b72b"
+ },
+ "weights": {}
+}

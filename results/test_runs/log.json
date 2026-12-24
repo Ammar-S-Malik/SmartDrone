@@ -1,0 +1,52 @@
+{
+ "runs": [
+  {
+   "run": 1,
+   "flight": "x05",
+   "started": "2026-12-24T16:26:23",
+   "commit": "d430894691ad6c2d99473989ee4929f15fb5102c",
+   "command": [
+    "configs/flight_x05.toml"
+   ],
+   "reason": "the planned run",
+   "ended": "2026-12-24T16:54:20",
+   "outcome": "finished"
+  },
+  {
+   "run": 2,
+   "flight": "x06",
+   "started": "2026-12-24T16:54:22",
+   "commit": "d430894691ad6c2d99473989ee4929f15fb5102c",
+   "command": [
+    "configs/flight_x06.toml"
+   ],
+   "reason": "the planned run",
+   "ended": "2026-12-24T17:16:58",
+   "outcome": "finished"
+  },
+  {
+   "run": 3,
+   "flight": "x08",
+   "started": "2026-12-24T17:17:00",
+   "commit": "d430894691ad6c2d99473989ee4929f15fb5102c",
+   "command": [
+    "configs/flight_x08.toml"
+   ],
+   "reason": "the planned run",
+   "ended": "2026-12-24T17:23:17",
+   "outcome": "stopped: setup FAILED (exit code 1). Nothing after it was run. Once it is fixed, carry on with --from setup"
+  },
+  {
+   "run": 4,
+   "flight": "x10",
+   "started": "2026-12-24T17:23:21",
+   "commit": "d430894691ad6c2d99473989ee4929f15fb5102c",
+   "command": [
+    "configs/flight_x10.toml"
+   ],
+   "reason": "the planned run",
+   "ended": "2026-12-24T17:24:34",
+   "outcome": "stopped: setup FAILED (exit code 1). Nothing after it was run. Once it is fixed, carry on with --from setup"
+  }
+ ]
+}

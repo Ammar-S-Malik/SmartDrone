@@ -1,0 +1,161 @@
+{
+  "alert_limit_m": 200.0,
+  "first_scored_frame": 79,
+  "same": {
+    "x01": [
+      {
+        "growth": "flat",
+        "frames": 817,
+        "alarm_frames": 765,
+        "position_gap_m": 5.533242983801756e-06,
+        "level_gap_m": 4.997539235773729e-07,
+        "frames_with_another_state_or_reason": 0
+      },
+      {
+        "growth": "terms",
+        "frames": 817,
+        "alarm_frames": 601,
+        "position_gap_m": 5.533242983801756e-06,
+        "level_gap_m": 4.987811337286985e-07,
+        "frames_with_another_state_or_reason": 0
+      },
+      {
+        "growth": "terms_root",
+        "frames": 817,
+        "alarm_frames": 528,
+        "position_gap_m": 5.533242983801756e-06,
+        "level_gap_m": 4.991004516341491e-07,
+        "frames_with_another_state_or_reason": 0
+      }
+    ],
+    "invented": [
+      {
+        "growth": "flat",
+        "frames": 7680,
+        "alarm_frames": 4493,
+        "position_gap_m": 5.544117357203504e-06,
+        "level_gap_m": 4.99978511925292e-07,
+        "frames_with_another_state_or_reason": 0
+      },
+      {
+        "growth": "terms",
+        "frames": 7680,
+        "alarm_frames": 3272,
+        "position_gap_m": 5.544117357203504e-06,
+        "level_gap_m": 4.999942575523164e-07,
+        "frames_with_another_state_or_reason": 0
+      },
+      {
+        "growth": "terms_root",
+        "frames": 7680,
+        "alarm_frames": 1780,
+        "position_gap_m": 5.544117357203504e-06,
+        "level_gap_m": 4.999225069468594e-07,
+        "frames_with_another_state_or_reason": 0
+      }
+    ]
+  },
+  "particle": {
+    "x01": {
+      "python": {
+        "median_m": {
+          "mean": 18.910550438516434,
+          "low": 18.601247405566035,
+          "high": 19.159580939259776
+        },
+        "p90_m": {
+          "mean": 48.334753088976164,
+          "low": 42.31101923638075,
+          "high": 52.2518770624098
+        },
+        "hmi_pct": {
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "availability_pct": {
+          "mean": 32.19512195121952,
+          "low": 31.84281842818428,
+          "high": 32.926829268292686
+        }
+      },
+      "rust": {
+        "median_m": {
+          "mean": 18.889611965274273,
+          "low": 18.643298206432743,
+          "high": 19.042300583204593
+        },
+        "p90_m": {
+          "mean": 46.794773472873246,
+          "low": 44.48536372295853,
+          "high": 48.41987332028108
+        },
+        "hmi_pct": {
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "availability_pct": {
+          "mean": 32.19512195121952,
+          "low": 31.978319783197833,
+          "high": 32.38482384823848
+        }
+      }
+    },
+    "invented": {
+      "python": {
+        "median_m": {
+          "mean": 10.005764865849446,
+          "low": 10.005764865849446,
+          "high": 10.005764865849446
+        },
+        "p90_m": {
+          "mean": 20.304464701072035,
+          "low": 20.304464701072035,
+          "high": 20.304464701072035
+        },
+        "hmi_pct": {
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "availability_pct": {
+          "mean": 77.79947916666667,
+          "low": 77.79947916666667,
+          "high": 77.79947916666667
+        }
+      },
+      "rust": {
+        "median_m": {
+          "mean": 9.898214809913247,
+          "low": 9.898214809913247,
+          "high": 9.898214809913247
+        },
+        "p90_m": {
+          "mean": 20.312166106008142,
+          "low": 20.312166106008142,
+          "high": 20.312166106008142
+        },
+        "hmi_pct": {
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "availability_pct": {
+          "mean": 77.43489583333333,
+          "low": 77.43489583333333,
+          "high": 77.43489583333333
+        }
+      }
+    }
+  },
+  "latency_us": {
+    "processor": "Intel(R) Core(TM) i5-14400F",
+    "what": "particle filter with 4000 particles and monitor, no images",
+    "frames": 4085,
+    "p50": 1415.1,
+    "p95": 2480.1,
+    "p99": 3747.9,
+    "most": 11421.6
+  }
+}

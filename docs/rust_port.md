@@ -68,7 +68,8 @@ code that reads it from JSON.
 `usable_fix()` is the gatekeeper. A fix with nonsense in it counts as no fix, because one nan would
 spread to every particle and never leave.
 
-`MotionReader` fills gaps. If odometry fails, it repeats the last step with a very wide doubt.
+`MotionReader` fills gaps. If odometry fails, over open water say, it flies on at the mean speed of the
+last five good steps on this course, for as long as the gap lasted. The doubt grows with the time.
 
 **New Rust:** `match` on two `Option`s at once in `sharp_turn`. `let Some(x) = ... else { ... }`
 takes the value out, or leaves the function. `rem_euclid` is Python's `%`: Rust's own `%` gives
@@ -142,9 +143,10 @@ each other, the main filter is probably the one that is lost, and the rival repl
 Follow `step()` again:
 
 1. `follow_heading` starts a new leg when the aircraft turns, because the compass error changes then.
-2. `add_motion` adds up odometry, and counts the steps that failed.
+2. `add_motion` adds up odometry and its doubt. A guessed step has a large one.
 3. `largest_bound` works out the protection level. For each window it takes an old position, carries it
-   forward by odometry alone, and measures the gap to where the filter says it is.
+   forward by odometry alone, and measures the gap to where the filter says it is. `testimony` does
+   the same with the witness: an old position that is kept once the two cannot both be right.
 4. `remember` stores this position for later comparisons.
 5. `decide` turns the level into a state. Without a fix the level never shrinks, and after an alarm
    three fixes are needed before it says NOMINAL again.
@@ -154,8 +156,9 @@ it. `VecDeque` is a list that is quick at both ends, for old positions that leav
 `Recent` holds a plain array, so copying it costs no memory request.
 
 **Be able to explain:** why comparing with odometry catches agreeing false fixes when the filter does
-not. (The filter sees ten fixes that confirm each other. Odometry never saw the aircraft jump.) And
-what it cannot see: a map that is shifted as a whole.
+not. (The filter sees ten fixes that confirm each other. Odometry never saw the aircraft jump.) Why a
+witness is needed. (Once a false run is longer than the look-back, both ends of the comparison are
+false and agree.) And what it cannot see: a map that is shifted as a whole.
 
 ## 9. `crates/replay`: the program
 
@@ -189,9 +192,9 @@ Not ported:
 
 ## What was measured
 
-From `results/phase5_rust_03.json`, written by `scripts/compare_rust.py`:
+From `results/phase5_rust_03.json` and `phase5_rust_x01.json`, written by `scripts/compare_rust.py`:
 
-- **Kalman filter and monitor:** 768 frames of flight 03 and 7,680 frames of 20 invented flights,
+- **Kalman filter and monitor:** 768 frames of flight 03, 817 of x01 and 7,680 of 20 invented flights,
   with each of the three drift models. Every state and reason is the same. Positions and levels differ by
   less than a hundredth of a millimetre, which is the rounding in the files.
 - **Particle filter and monitor on flight 03**, after GPS is lost, with a 200 m limit and five seeds.
@@ -199,9 +202,9 @@ From `results/phase5_rust_03.json`, written by `scripts/compare_rust.py`:
 
   | | Python | Rust |
   |---|---|---|
-  | Median error | 6.20 m (6.14 to 6.29) | 6.23 m (6.14 to 6.28) |
-  | 90th percentile | 14.30 m (14.23 to 14.42) | 14.15 m (13.88 to 14.56) |
-  | Usable | 78.9% (78.7 to 79.0) | 78.6% (78.4 to 78.9) |
+  | Median error | 6.29 m (6.20 to 6.33) | 6.31 m (6.22 to 6.43) |
+  | 90th percentile | 14.36 m (13.91 to 14.75) | 14.15 m (13.77 to 14.46) |
+  | Usable | 96.1% (the same for every seed) | 96.1% (the same for every seed) |
   | Dangerously wrong, no alarm | 0% | 0% |
 
 - **Time per frame:** see `latency_us` in the same file. It covers the filter and the monitor only. Do

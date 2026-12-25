@@ -1051,7 +1051,9 @@ camera came closer. The shape and heights are round numbers and were not fitted 
   refuses such steps, and the many missing steps raised the alarm already.
 - **x01 cannot tell the two apart,** because the monitor alarms there most of the time.
 - **The cost is small on flight 03 and larger on x01,** where at a limit of 100 m availability falls from 18.3
-  to 15.0%. Wrong fixes that agree are still all caught, on both flights.
+  to 15.0%. Wrong fixes that agree are still all caught, on both flights. Flown live from the images, x01
+  falls from 22.6 to 17.2% at 100 m and rises from 34.0 to 35.6% at 200 m
+  (`results/phase2_navigation_x01_al200_terms_ground.csv`). Flight 03 is as usable as before.
 - **It does not show that the monitor beats a simpler rule.** On these hills the filter's own radius, widened
   with hindsight until it is available just as often, is not hazardous either. It grows whenever fixes stop.
 - **The level can still be too small.** On the steepest hill of flight 03 the truth was outside it in 15% of
@@ -1148,7 +1150,7 @@ whole system in the dark.
 - Between map fixes the tested monitor compared odometry with itself, so it could not see a wrong scale. It
   now watches the scale (section 11), but no new flight has tested that.
 - At an alert limit of 50 m the monitor is never usable. At 100 m it depends on the ground: 86% of
-  frames on flight 03, 23% on x01, where the river crossings take most of the rest.
+  frames on flight 03 and 17% on x01 (23% before the change), where the river crossings take most of the rest.
 - Mounting and scale are measured while GPS works. Without a first stretch of GPS, both are unknown.
 - The dataset's heading and height may themselves have been produced with GPS help. Tests with added
   errors are needed.

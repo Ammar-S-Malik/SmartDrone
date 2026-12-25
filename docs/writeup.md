@@ -549,9 +549,16 @@ frames are usable instead of 96.1%. On x01 it costs more at a limit of 100 m, 15
 show the difference on hills, because the monitor alarms there most of the time.
 <!-- same files: runs_with_hmi, longest_silent_s, clean_block_bound_pct, availability_pct -->
 
-Flown live on flight 03, from the images, the changed monitor is as useful as before: usable in 96.6% of frames at
-200 m and 86.2% at 100 m, against 96.6% and 85.7%.
-<!-- results/phase2_navigation_03_al200_terms_ground.csv and phase2_navigation_03_al200.csv: availability_pct -->
+Both flights were then flown live again, from the images. Frames where the position may be used:
+
+| | 03, tested monitor | 03, changed | x01, tested monitor | x01, changed |
+|---|---|---|---|---|
+| Limit of 200 m | 96.6% | 96.6% | 34.0% (23 to 45) | 35.6% (26 to 47) |
+| Limit of 100 m | 85.7% | 86.2% | 22.6% (12 to 33) | 17.2% (8 to 29) |
+<!-- results/phase2_navigation_{03,x01}_al200.csv and phase2_navigation_{03,x01}_al200_terms_ground.csv: availability_pct -->
+
+No frame was dangerously wrong without an alarm, before or after. On flight 03 the change costs nothing. On x01 it
+costs about a quarter of the usable frames at 100 m. The ranges overlap, but the replay above points the same way.
 
 **This repairs a fault. It does not rescue the claim.** On these hills the filter's own radius, widened with
 hindsight to the same availability, was never dangerously wrong either. <!-- same files: hmi_matched_pct -->
@@ -560,7 +567,7 @@ And the idea came from a test flight, so only flights that nobody has looked at 
 ## 7. Weaknesses and limits
 
 1. **Availability on hard ground, and at 50 m anywhere.** On x01 the monitor allows 23% of frames at
-   100 m. On flight 03 it allows 86%, but none at 50 m: the odometry error allowed over the 1,000 m it
+   100 m, and 17% since the change. On flight 03 it allows 86%, but none at 50 m: the odometry error allowed over the 1,000 m it
    looks back, joined with the radius at both ends, is already more than that. This bound sets the level
    in 98% of frames there. <!-- outputs/phase2/navigation_03_al200.csv: reason, from frame 96 -->
 2. **It is not shown to beat a simpler rule.** Widening the filter's own radius did as well on the test

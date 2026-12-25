@@ -95,8 +95,8 @@ by the `terms_ground` model unless `--growth` says otherwise (section 11). `--re
 saved matches and needs no GPU, but it only knows the places that were tried before, so it checks
 the logic and is not a navigation result.
 
-**Speed** (`results/phase2_navigation_03_al200_latency.csv`, an RTX 5060 with 8 GB in a shared
-desktop PC): a typical frame took 0.20 s, and 95% took under 1 s. The slow ones are those
+**Speed** (`results/phase2_navigation_03_al200_terms_ground_latency.csv`, an RTX 5060 with 8 GB in a
+desktop PC that was doing little else): a typical frame took 0.26 s, and 95% took under 0.85 s. The slow ones are those
 where the whole map is searched, because each place tried costs one run of the matcher. The frames
 are about 7 s apart, so the loop keeps up with this flight. It has not been run on hardware a drone
 would carry.

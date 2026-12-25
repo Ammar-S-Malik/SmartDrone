@@ -249,12 +249,13 @@ through the injected faults, because those go into this project's own records.
 
 ### 4.5 Speed
 
-One frame took 0.55 s at the median and 1.23 s at the 95th percentile, on a desktop PC with an NVIDIA RTX
-5060 (8 GB). <!-- results/phase2_navigation_03_al200_latency.csv: total_ms -->
-Other programs were using that PC, and an earlier version of the same loop took 0.20 s there, so this is
-an upper figure and not a careful measurement. <!-- the same file at commit aad5055 -->
-Nearly all slow frames are those that search the whole map. Filter and monitor together take 7 ms.
-<!-- results/phase2_navigation_03_al200_latency.csv: filter_ms + monitor_ms, p50 -->
+On flight 03 one frame took 0.26 s at the median and 0.84 s at the 95th percentile, on a desktop PC with an
+NVIDIA RTX 5060 (8 GB) that was doing little else.
+<!-- results/phase2_navigation_03_al200_terms_ground_latency.csv: total_ms -->
+This is one run. The same loop took twice as long while other programs were using the PC.
+<!-- results/phase2_navigation_03_al200_latency.csv: total_ms, 0.55 s -->
+Nearly all slow frames are those that search the whole map. Filter and monitor together take 2.5 ms.
+<!-- results/phase2_navigation_03_al200_terms_ground_latency.csv: filter_ms + monitor_ms, p50 -->
 Nothing has been run on hardware that a drone could carry.
 
 ### 4.6 A harder flight: x01 (development)

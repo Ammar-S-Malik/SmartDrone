@@ -91,7 +91,7 @@ estimate is wrong.
 **What is default and what is an option.** GPS is taken to work for the first leg, up to the first
 sharp turn; `--gps-frames N` changes that, and 0 means no GPS at all. The alert limit is 100 m
 unless `--alert-limit` says otherwise, and the results here were run with 200. Odometry error grows
-by the `terms_root` model unless `--growth` says otherwise (section 11). `--replay` answers from
+by the `terms_ground` model unless `--growth` says otherwise (section 11). `--replay` answers from
 saved matches and needs no GPU, but it only knows the places that were tried before, so it checks
 the logic and is not a navigation result.
 
@@ -702,16 +702,17 @@ position that is dragged away slowly.
 
 ### How odometry error grows
 
-There are three models. They are chosen with `growth` in `MonitorSettings`, or `--growth` in the
+There are four models. They are chosen with `growth` in `MonitorSettings`, or `--growth` in the
 scripts.
 
 | Model | Growth | Used by |
 |---|---|---|
 | `flat` | 5% of the distance | the default in `MonitorSettings` and `run_stress.py`; kept as the plain version to compare with |
 | `terms` | noise + heading + scale | an option |
-| `terms_root` | √(noise² + (√(heading² + scale²), added up over the legs)²) | the default of the live loop, `run_navigation.py` |
+| `terms_root` | √(noise² + (√(heading² + scale²), added up over the legs)²) | the version that the test flights were flown with |
+| `terms_ground` | the same, plus doubt from ground that may have risen | made after the test; the default of the live loop, `run_navigation.py` |
 
-The last two build the growth from causes that behave differently:
+The last three build the growth from causes that behave differently:
 
 - **Noise** is new at every step, so errors partly cancel. It grows with the *square root* of the
   number of steps.
@@ -771,6 +772,50 @@ jump: about 90 m over the 500 m window, in the worst direction.
 arguments above, but only after scores on flights 03 and x01 and on invented flights had been seen.
 So neither flight can confirm them.
 
+### Ground that rises where nothing matches
+
+**This was added after the test, because of the test.** On flight x05 the position was up to 482 m off
+while the level said 129 m. The likely cause is rising ground, which does two things at once:
+
+- The map stops matching, so no fix corrects the position.
+- The camera comes closer to the ground, so everything seems to move faster and every step is measured too
+  long. The recorded height is above sea level, so nothing on board says so.
+
+After 1,000 m without a fix, `terms_root` compares odometry with itself. The estimate and the older
+position were carried by the same steps, so they agree however wrong those steps are. `terms_ground`
+changes two things:
+
+1. **It watches the scale between fixes.** Two images in a row show the same ground at slightly different
+   sizes. Odometry already measured that change, the *zoom*, and threw it away. Added up since the last
+   fixes, the zooms say how much closer the ground has come. Every step is then doubted by that much.
+2. **It only remembers positions that a fix supported.** Without fixes the comparison reaches ever further
+   back instead of comparing odometry with itself.
+
+A camera that is not mounted quite straight shows the same small zoom at every step: about 0.8% on flight
+03 and 1.1% on x01. So the usual zoom is learned first, as a median, and taken off. It is only learned
+where the map matches. Otherwise a long climb would come to look usual.
+
+*Worked example.* Steps of 100 m. The ground rises, and each image shows it 3% larger than the one before,
+after the usual zoom is taken off. The zooms are steady to 0.2%. After ten steps without a fix:
+
+```
+the ground is closer by    0.97^10 = 0.74, so steps are measured 36% too long
+doubt from the zooms       10 * 3.05% = 30.5%, added up as logarithms
+error of adding up         2 * 0.2% * √(10 + 0.1 * 10²) = 1.8%
+doubt about the tenth step e^(0.305 + 0.018) - 1 = 38%
+```
+
+So the tenth step adds 38 m of doubt, where it is really 36 m too long. `terms_root` allowed 1.65 m. The
+doubts of one climb all point the same way, so they are added in full and not as squares. The `0.1 * 10²`
+is there because the usual zoom is not quite the same on every leg, and that part does not cancel.
+
+**Where no zoom was measured,** as over water, a step adds 1% of doubt, which is 5 m of ground at 466 m of
+height. A step is never doubted by more than its own length.
+
+**Neither flight 03 nor x01 has such ground,** so they can show what this costs but not that it works. For
+that a hill is put into the recorded flights (section 13). The idea came from a test flight, so x05 and x06
+cannot confirm it either, and they were not run again. It needs flights that nobody has looked at.
+
 ### Three more rules
 
 - With no fix, the PL never shrinks. Nothing new was learned.
@@ -807,9 +852,11 @@ document used them unless it says so.
 
 - **A shifted map.** Every fix is wrong by the same amount, they all agree, and odometry measures
   motion, not position. Only a second map or sensor could reveal it.
-- **Wrong odometry between fixes.** Without a fix, the estimate and the older position are both carried by
-  the same motion, so they agree however wrong it is. The level then stands still. This let the worst error
-  of the test through (section 12).
+- **Wrong odometry between fixes, if the zoom does not show it.** Without a fix, the estimate and the older
+  position are carried by the same motion. A scale that goes wrong shows in the zoom, but only
+  `terms_ground` looks at it. Before that, this let the worst error of the test through (section 12).
+- **Ground that stays higher.** The monitor does not correct a scale that is more than 5% off, because a
+  fault is more likely. Over a plateau it then alarms, which is safe but not useful.
 - **A false run that begins without a contradiction.** Before the first position is confirmed, or
   while odometry is blind over water, nothing speaks against it, so no witness is called.
 - **A false run that outlasts the witness**, by more than 6 km, or one so near the truth that the two
@@ -942,6 +989,7 @@ before it matters. **These are injected faults, not things that happened.**
 | Shifted map, after GPS is lost | 50, 150, 300 m | **Expected miss**, reported as one |
 | Shifted map, from take-off | 50, 150, 300 m | **Expected miss**, but an alarm at turns |
 | Wrong map | 2, 10, 50% of frames matched falsely | `LOST`, and no false recovery |
+| Rising ground: a hill 3 km long over which nothing matches | 10, 20, 40% of the height | PL grows, then an alarm |
 
 **The hard version of each fault.** The wrong fixes keep the inliers of the right ones, so nothing
 about the match gives them away. They also agree on one wrong rotation and scale, which is what the
@@ -980,6 +1028,35 @@ agree. The monitor is only hazardous less often because it is available less oft
 **The other faults never fooled the filter much.** It widens its own radius when fixes or motion go
 missing, and was hazardous in 2.2% of frames at worst. For those the monitor costs availability and
 gains little.
+
+### Rising ground, before and after the change
+
+This is the fault behind the worst error of the test (section 11). A hill is put into the flight: 1 km up,
+1 km level, 1 km down. No image matches the map on it, and every step is measured too long by as much as the
+camera came closer. The shape and heights are round numbers and were not fitted to the test flight. Hazardous
+/ available in percent, at a limit of 200 m (`results/phase4_rising_ground_03.csv` and
+`phase4_rising_ground_x01.csv`), ten placements per hill and flight:
+
+| Hill, share of the flying height | 03: filter | 03: `terms_root` | 03: `terms_ground` | x01: filter | x01: `terms_root` | x01: `terms_ground` |
+|---|---|---|---|---|---|---|
+| None | 0 / 99.7 | 0 / 96.1 | 0 / 95.5 | 0 / 82.7 | 0 / 31.8 | 0 / 32.7 |
+| 10% | 5.2 / 95 | **5.2** / 58 | 0 / 56 | 0 / 66 | 0 / 15 | 0 / 17 |
+| 20% | 15.5 / 92 | **15.5** / 37 | 0 / 22 | 3.5 / 66 | 0 / 14 | 0 / 14 |
+| 40% | 0.1 / 69 | **0.1** / 23 | 0 / 43 | 0.6 / 60 | 0 / 13 | 0 / 14 |
+
+- **The gap is real, and the change closes it here.** With the 20% hill on flight 03, `terms_root` was
+  hazardous in 9 of 10 places, for up to 121 seconds, exactly as often as the filter alone. `terms_ground` was
+  in none. None in ten places still allows misses in up to 26% of them.
+- **The steepest hill was the harmless one.** There the scale changes by more than 5% per step. Odometry
+  refuses such steps, and the many missing steps raised the alarm already.
+- **x01 cannot tell the two apart,** because the monitor alarms there most of the time.
+- **The cost is small on flight 03 and larger on x01,** where at a limit of 100 m availability falls from 18.3
+  to 15.0%. Wrong fixes that agree are still all caught, on both flights.
+- **It does not show that the monitor beats a simpler rule.** On these hills the filter's own radius, widened
+  with hindsight until it is available just as often, is not hazardous either. It grows whenever fixes stop.
+- **The level can still be too small.** On the steepest hill of flight 03 the truth was outside it in 15% of
+  frames. None of those was hazardous, at any of the three limits. Missing steps are guessed from a speed that
+  was measured too high, and that is not doubted enough.
 
 ### Taking out one part at a time
 
@@ -1068,7 +1145,8 @@ whole system in the dark.
 
 - Two development flights and four test flights, of which two could not be started. On the others the
   monitor did not beat simpler methods.
-- Between map fixes the monitor compares odometry with itself, so it cannot see a wrong scale.
+- Between map fixes the tested monitor compared odometry with itself, so it could not see a wrong scale. It
+  now watches the scale (section 11), but no new flight has tested that.
 - At an alert limit of 50 m the monitor is never usable. At 100 m it depends on the ground: 86% of
   frames on flight 03, 23% on x01, where the river crossings take most of the rest.
 - Mounting and scale are measured while GPS works. Without a first stretch of GPS, both are unknown.
@@ -1107,6 +1185,7 @@ warning.
 ## 16. Still open
 
 - Section 10: the false-fix model needs flights with many more real blunders before it is worth another try.
+- Section 11: the change for rising ground has to be tested on flights that nobody has looked at.
 - Section 2: terrain height from an elevation map, and why set-up fails on x08 and x10.
 - Section 11: a level that grows with every step since the last map fix, whatever odometry says. It would have to
   be tested on flights nobody has looked at, such as 09, 11, 16 and 17.

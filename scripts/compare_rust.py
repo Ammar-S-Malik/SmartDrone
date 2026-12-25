@@ -42,7 +42,7 @@ from smartdrone.integrity.monitor import MonitorSettings, run_monitor
 PROGRAM = Path("rust/target/release") / (
     "smartdrone-replay.exe" if sys.platform == "win32" else "smartdrone-replay"
 )
-GROWTHS = ("flat", "terms", "terms_root")
+GROWTHS = ("flat", "terms", "terms_root", "terms_ground")
 LIMIT_M = 200.0
 INVENTED = 20  # flights
 
@@ -205,7 +205,7 @@ def main() -> None:
 
         result = {"alert_limit_m": LIMIT_M, "first_scored_frame": first_scored(args.flight)}
         result["same"] = {args.flight: same([real]), "invented": same(invented)}
-        growth = "terms_root"  # what the live loop uses
+        growth = "terms_ground"  # what the live loop uses
         on_real, times = particle([real], range(args.seeds), result["first_scored_frame"], growth)
         on_invented, _ = particle(invented, range(1), 0, growth)
         result["particle"] = {args.flight: on_real, "invented": on_invented}

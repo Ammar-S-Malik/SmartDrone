@@ -26,6 +26,14 @@
         "position_gap_m": 5.533242983801756e-06,
         "level_gap_m": 4.991004516341491e-07,
         "frames_with_another_state_or_reason": 0
+      },
+      {
+        "growth": "terms_ground",
+        "frames": 817,
+        "alarm_frames": 527,
+        "position_gap_m": 5.533242983801756e-06,
+        "level_gap_m": 4.966652511484426e-07,
+        "frames_with_another_state_or_reason": 0
       }
     ],
     "invented": [
@@ -52,6 +60,14 @@
         "position_gap_m": 5.544117357203504e-06,
         "level_gap_m": 4.999225069468594e-07,
         "frames_with_another_state_or_reason": 0
+      },
+      {
+        "growth": "terms_ground",
+        "frames": 7680,
+        "alarm_frames": 2023,
+        "position_gap_m": 5.544117357203504e-06,
+        "level_gap_m": 4.999732539090473e-07,
+        "frames_with_another_state_or_reason": 0
       }
     ]
   },
@@ -74,8 +90,8 @@
           "high": 0.0
         },
         "availability_pct": {
-          "mean": 32.19512195121952,
-          "low": 31.84281842818428,
+          "mean": 32.60162601626016,
+          "low": 32.24932249322493,
           "high": 32.926829268292686
         }
       },
@@ -96,9 +112,9 @@
           "high": 0.0
         },
         "availability_pct": {
-          "mean": 32.19512195121952,
-          "low": 31.978319783197833,
-          "high": 32.38482384823848
+          "mean": 32.62872628726287,
+          "low": 32.24932249322493,
+          "high": 32.926829268292686
         }
       }
     },
@@ -120,9 +136,9 @@
           "high": 0.0
         },
         "availability_pct": {
-          "mean": 77.79947916666667,
-          "low": 77.79947916666667,
-          "high": 77.79947916666667
+          "mean": 75.5078125,
+          "low": 75.5078125,
+          "high": 75.5078125
         }
       },
       "rust": {
@@ -142,9 +158,9 @@
           "high": 0.0
         },
         "availability_pct": {
-          "mean": 77.43489583333333,
-          "low": 77.43489583333333,
-          "high": 77.43489583333333
+          "mean": 74.94791666666667,
+          "low": 74.94791666666667,
+          "high": 74.94791666666667
         }
       }
     }
@@ -153,9 +169,9 @@
     "processor": "Intel(R) Core(TM) i5-14400F",
     "what": "particle filter with 4000 particles and monitor, no images",
     "frames": 4085,
-    "p50": 1415.1,
-    "p95": 2480.1,
-    "p99": 3747.9,
-    "most": 11421.6
+    "p50": 507.0,
+    "p95": 593.6,
+    "p99": 738.4,
+    "most": 1011.5
   }
 }

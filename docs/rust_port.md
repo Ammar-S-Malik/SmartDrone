@@ -143,22 +143,27 @@ each other, the main filter is probably the one that is lost, and the rival repl
 Follow `step()` again:
 
 1. `follow_heading` starts a new leg when the aircraft turns, because the compass error changes then.
-2. `add_motion` adds up odometry and its doubt. A guessed step has a large one.
+2. `add_motion` adds up odometry and its doubt. A guessed step has a large one. With `TermsGround`,
+   `Ground::doubt` adds more when the scale has drifted since the last map matches.
 3. `largest_bound` works out the protection level. For each window it takes an old position, carries it
    forward by odometry alone, and measures the gap to where the filter says it is. `testimony` does
    the same with the witness: an old position that is kept once the two cannot both be right.
-4. `remember` stores this position for later comparisons.
+4. `remember` stores this position for later comparisons. With `TermsGround` it only stores positions
+   that a map match supported.
 5. `decide` turns the level into a state. Without a fix the level never shrinks, and after an alarm
    three fixes are needed before it says NOMINAL again.
 
 **New Rust:** `enum Reason` can carry data: `Separation(500.0)`. `impl fmt::Display` says how to print
 it. `VecDeque` is a list that is quick at both ends, for old positions that leave at the front.
-`Recent` holds a plain array, so copying it costs no memory request.
+`Recent<N>` holds a plain array, so copying it costs no memory request. The `N` is a *const generic*: the
+length is part of the type, so one piece of code serves a list of 32 fixes and one of 64 zooms.
 
 **Be able to explain:** why comparing with odometry catches agreeing false fixes when the filter does
 not. (The filter sees ten fixes that confirm each other. Odometry never saw the aircraft jump.) Why a
 witness is needed. (Once a false run is longer than the look-back, both ends of the comparison are
-false and agree.) And what it cannot see: a map that is shifted as a whole.
+false and agree.) Why it watches the scale between matches. (Over rising ground nothing matches and every
+step is measured too long. Comparing odometry with itself shows nothing, but the images grow from one to
+the next.) And what it cannot see: a map that is shifted as a whole.
 
 ## 9. `crates/replay`: the program
 
@@ -195,7 +200,7 @@ Not ported:
 From `results/phase5_rust_03.json` and `phase5_rust_x01.json`, written by `scripts/compare_rust.py`:
 
 - **Kalman filter and monitor:** 768 frames of flight 03, 817 of x01 and 7,680 of 20 invented flights,
-  with each of the three drift models. Every state and reason is the same. Positions and levels differ by
+  with each of the four drift models. Every state and reason is the same. Positions and levels differ by
   less than a hundredth of a millimetre, which is the rounding in the files.
 - **Particle filter and monitor on flight 03**, after GPS is lost, with a 200 m limit and five seeds.
   The range is from the lowest seed to the highest:
@@ -204,8 +209,10 @@ From `results/phase5_rust_03.json` and `phase5_rust_x01.json`, written by `scrip
   |---|---|---|
   | Median error | 6.29 m (6.20 to 6.33) | 6.31 m (6.22 to 6.43) |
   | 90th percentile | 14.36 m (13.91 to 14.75) | 14.15 m (13.77 to 14.46) |
-  | Usable | 96.1% (the same for every seed) | 96.1% (the same for every seed) |
+  | Usable | 95.5% (the same for every seed) | 95.5% (the same for every seed) |
   | Dangerously wrong, no alarm | 0% | 0% |
+
+  On x01 they agree too: usable in 32.6% of frames (32.2 to 32.9) in both, and none dangerously wrong.
 
 - **Time per frame:** see `latency_us` in the same file. It covers the filter and the monitor only. Do
   not quote it as the speed of the whole system, because matching images takes far longer.

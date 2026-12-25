@@ -283,7 +283,7 @@ def main() -> None:
     parser.add_argument(
         "--growth",
         choices=("flat", "terms", "terms_root", "terms_ground"),
-        default="terms_root",
+        default="terms_ground",
         help="how the monitor lets odometry error grow (see integrity/monitor.py)",
     )
     parser.add_argument(
@@ -338,7 +338,8 @@ def main() -> None:
     suffix = "" if len(frames) == whole else "_trial"
     if args.alert_limit != parser.get_default("alert_limit"):
         suffix += f"_al{args.alert_limit:.0f}"
-    if args.growth != parser.get_default("growth"):
+    # The test flights were flown with terms_root, and their files carry no mark for it.
+    if args.growth != "terms_root":
         suffix += f"_{args.growth}"
     if args.gps_frames is not None:
         suffix += f"_gps{gps}"

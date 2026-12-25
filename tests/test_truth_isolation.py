@@ -58,8 +58,8 @@ def navigate(tmp_path, monkeypatch):
         except KeyError:  # scoring needs every frame, and by then the path has been saved
             assert len(truth) < COUNT
         saved = Path("outputs/phase2")
-        path = (saved / "navigation_invented.csv").read_bytes()
-        return path, (saved / "navigation_calibration_invented.json").read_bytes()
+        path = (saved / "navigation_invented_terms_ground.csv").read_bytes()
+        return path, (saved / "navigation_calibration_invented_terms_ground.json").read_bytes()
 
     lat, lon = origin.to_latlon(*invented.true_path(COUNT).T)
     return run, pd.DataFrame({"frame": range(COUNT), "lat": lat, "lon": lon})
@@ -69,7 +69,7 @@ def test_the_path_does_not_depend_on_truth_after_gps_is_lost(navigate):
     run, truth = navigate
     path, calibration = run(truth)
     assert f'"gps_frames": {FIRST_LEG}'.encode() in calibration
-    metrics = pd.read_csv("results/phase2_navigation_invented.csv")
+    metrics = pd.read_csv("results/phase2_navigation_invented_terms_ground.csv")
     assert metrics.first_frame.eq(FIRST_LEG).all() and metrics.median_error_m.max() < 5
 
     assert run(truth[:FIRST_LEG]) == (path, calibration)  # the later rows do not exist
@@ -77,7 +77,7 @@ def test_the_path_does_not_depend_on_truth_after_gps_is_lost(navigate):
     poisoned.loc[FIRST_LEG:, ["lat", "lon"]] += 0.05  # about 7 km away
     assert run(poisoned) == (path, calibration)
     # The poison was really read, but only by the scoring.
-    metrics = pd.read_csv("results/phase2_navigation_invented.csv")
+    metrics = pd.read_csv("results/phase2_navigation_invented_terms_ground.csv")
     assert metrics.median_error_m.min() > 5000
 
     # The comparison can fail: other GPS positions do give another path.

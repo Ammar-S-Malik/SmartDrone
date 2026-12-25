@@ -217,8 +217,9 @@ outputs = [
 [[stage]]
 name = "navigation"
 script = "scripts/run_navigation.py"
+# With the monitor that the test flights were flown with.
 # From the images, frame by frame; it reads no earlier stage.
-args = ["{dataset}", "{flight}", "--alert-limit", "200"]
+args = ["{dataset}", "{flight}", "--alert-limit", "200", "--growth", "terms_root"]
 gpu_gb = 3.0  # XFeat and DINOv2 together
 weights = ["dinov2_vitb14_pretrain.pth", "xfeat.pt", "xfeat-lighterglue.pt"]
 inputs = [
@@ -234,6 +235,29 @@ outputs = [
     "outputs/phase2/navigation_{flight}_al200.csv",
     "outputs/phase2/navigation_details_{flight}_al200.csv",
     "outputs/phase2/navigation_calibration_{flight}_al200.json",
+]
+
+[[stage]]
+name = "navigation_ground"
+script = "scripts/run_navigation.py"
+# With the monitor as changed after the test, which is the default now.
+# From the images, frame by frame; it reads no earlier stage.
+args = ["{dataset}", "{flight}", "--alert-limit", "200"]
+gpu_gb = 3.0  # XFeat and DINOv2 together
+weights = ["dinov2_vitb14_pretrain.pth", "xfeat.pt", "xfeat-lighterglue.pt"]
+inputs = [
+    "configs/flights.toml",
+    "data/processed/{flight}/frames.csv",
+    "data/processed/{flight}/truth.csv",
+    "{dataset}/{flight}/satellite{flight}.tif",
+    "{dataset}/{flight}/drone/*.JPG",
+]
+outputs = [
+    "results/phase2_navigation_{flight}_al200_terms_ground.csv",
+    "results/phase2_navigation_{flight}_al200_terms_ground_latency.csv",
+    "outputs/phase2/navigation_{flight}_al200_terms_ground.csv",
+    "outputs/phase2/navigation_details_{flight}_al200_terms_ground.csv",
+    "outputs/phase2/navigation_calibration_{flight}_al200_terms_ground.json",
 ]
 
 # Somebody else's system, run unchanged and scored on the same frames. It needs its own code and

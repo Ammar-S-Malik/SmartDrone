@@ -1,0 +1,4 @@
+first_frame,median_error_m,p90_error_m,max_error_m,alert_limit_m,frames,blocks,hmi_pct,hmi_low_pct,hmi_high_pct,availability_pct,availability_low_pct,availability_high_pct,mi_pct,blocks_with_hmi,clean_block_bound_pct,error_events,missed_events,alert_median_s,longest_silent_s,longest_silent_m
+96,6.568,13.7,39.67,50,672,12,0,0,0,0,0,0,0,0,22.09,0,0,,,
+96,6.568,13.7,39.67,100,672,12,0,0,0,86.16,80.39,91.83,0,0,22.09,0,0,,,
+96,6.568,13.7,39.67,200,672,12,0,0,0,96.58,91.14,100,0,0,22.09,0,0,,,

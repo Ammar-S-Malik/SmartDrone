@@ -121,8 +121,9 @@ outputs = [
 [[stage]]
 name = "navigation"
 script = "scripts/run_navigation.py"
+# With the monitor that the test flights were flown with.
 # From the images, frame by frame; it reads no earlier stage but the set-up.
-args = ["{dataset}", "{flight}", "--alert-limit", "200"]
+args = ["{dataset}", "{flight}", "--alert-limit", "200", "--growth", "terms_root"]
 gpu_gb = 3.0
 weights = ["dinov2_vitb14_pretrain.pth", "xfeat.pt", "xfeat-lighterglue.pt"]
 inputs = [

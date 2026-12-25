@@ -32,6 +32,8 @@ because the scale could not be measured. On the other two the median error was 1
 was no better than the filter's own radius widened to the same availability. It also missed a real error of
 up to 482 m for 55 s, probably over rising ground.
 <!-- results/test_matched.csv, test_table.csv and test_silent_errors.csv -->
+The monitor was changed afterwards to watch for this. No new flight has tested the change, and unless it says
+otherwise this text describes the version that was tested.
 
 ## 1. The problem
 
@@ -518,8 +520,42 @@ The protocol wrote down three guesses. On the two flights that could be flown, m
 200 m fell where expected. B was expected to be supported and was not. A was expected to end as "not shown" for
 lack of dangerous errors, but there was one, and the monitor missed it.
 
-**The monitor was not changed after this.** x05 and x06 have now been seen, so a better version would need
-other flights to be tested on. Flights 09, 11, 16 and 17 are still unopened.
+**The results above are those of the monitor as it was frozen.** It was changed afterwards, as described
+next. x05 and x06 have now been seen, so they were not run again. Flights 09, 11, 16 and 17 are still
+unopened.
+
+### Changed after the test: watching the scale
+
+If rising ground was the cause, the images hold a warning. Two images in a row show the same ground at
+slightly different sizes, and while the ground rises that size keeps changing. Odometry measured this change
+and threw it away. Whether it shows on x05 was not looked at, to keep that flight out of the design. The
+monitor now adds the change up since the last map matches and doubts every step by that much. It also compares
+only with older positions that a match supported, so never odometry with itself. The [design
+document](design.md#ground-that-rises-where-nothing-matches) has the details and an example.
+
+Neither development flight has such ground, so a hill was put into both: 3 km long, with nothing matching on
+it, at ten places per flight. At a limit of 200 m, frames that were dangerously wrong without an alarm:
+
+| Hill, share of the flying height | 03, tested monitor | 03, changed | x01, tested monitor | x01, changed |
+|---|---|---|---|---|
+| 10% | 5.2% | 0% | 0% | 0% |
+| 20% | 15.5% | 0% | 0% | 0% |
+| 40% | 0.1% | 0% | 0% | 0% |
+<!-- results/phase4_rising_ground_03.csv and phase4_rising_ground_x01.csv: hmi_pct at 200 m -->
+
+With the 20% hill on flight 03 the tested monitor failed in nine of ten places, for up to 121 s. The changed one
+failed in none, which still allows failures in up to 26% of places. With no hill it costs little there: 95.5% of
+frames are usable instead of 96.1%. On x01 it costs more at a limit of 100 m, 15.0% instead of 18.3%. x01 does not
+show the difference on hills, because the monitor alarms there most of the time.
+<!-- same files: runs_with_hmi, longest_silent_s, clean_block_bound_pct, availability_pct -->
+
+Flown live on flight 03, from the images, the changed monitor is as useful as before: usable in 96.6% of frames at
+200 m and 86.2% at 100 m, against 96.6% and 85.7%.
+<!-- results/phase2_navigation_03_al200_terms_ground.csv and phase2_navigation_03_al200.csv: availability_pct -->
+
+**This repairs a fault. It does not rescue the claim.** On these hills the filter's own radius, widened with
+hindsight to the same availability, was never dangerously wrong either. <!-- same files: hmi_matched_pct -->
+And the idea came from a test flight, so only flights that nobody has looked at can test it.
 
 ## 7. Weaknesses and limits
 
@@ -530,8 +566,9 @@ other flights to be tested on. Flights 09, 11, 16 and 17 are still unopened.
 2. **It is not shown to beat a simpler rule.** Widening the filter's own radius did as well on the test
    flights. The evidence for the monitor comes from faults put in on purpose, mostly on the flights it was
    designed on.
-3. **Without map fixes it is blind to bad odometry.** It then compares odometry with itself. This let a real
-   error of 482 m through (section 6).
+3. **Without map fixes the tested monitor was blind to bad odometry.** It then compared odometry with itself.
+   This let a real error of 482 m through. The changed one watches the scale (section 6), which no new flight
+   has tested. A compass that drifts between fixes is still not seen.
 4. **Few flights.** Two development flights and two test flights that could be flown. To support a failure rate
    under 1% takes about 300 independent trials without a failure. <!-- arithmetic: 3 / N at 95% confidence -->
    No aviation-grade rate can come out of a study of this size.

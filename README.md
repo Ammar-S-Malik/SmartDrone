@@ -30,6 +30,10 @@ The whole loop on recorded flights, scored from the frame where GPS is lost, wit
   that the filters' own radii had at the same availability. With two flights that is not certain.
 - **Two of the four test flights could not be flown**, because too few images matched the map at the start.
 
+**Changed since the test:** the monitor now also watches how the size of the ground changes from image to image,
+so that rising ground no longer goes unseen. It catches hills put into the two development flights. **No new
+flight has tested it**, and everything above is the version from before the change.
+
 ![Error and claimed radius on test flight 05](docs/figures/radius_x05.png)
 
 The [write-up](docs/writeup.md) has the details and the weaknesses, and the
